@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.soumik.onlinestore",
+        "sha256_cert_fingerprints": ["85:D2:5A:2F:4A:4E:5D:20:A0:42:1B:FF:13:12:FA:93:8B:13:D7:1A:5A:FB:AE:D1:BC:C8:7E:E4:20:C0:D7:A6"]
+      }
+    }]
