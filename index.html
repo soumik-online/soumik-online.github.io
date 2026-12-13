@@ -6305,7 +6305,7 @@ function checkoutView(a){
  const mobile=String(a.mobile||a.phone||a.newMobile||a.contactNumber||'').trim();
  const email=String(a.email||a.emailId||a.email_id||a.newEmail||'').trim();
  const status=String(a.paymentStatus||'PENDING').toUpperCase();
- root.innerHTML=`<main class="soumik-checkout soumik-checkout-v2"><div class="soumik-pay-eyebrow">SOUMIK ONLINE <span class="soumik-checkout-dot">•</span> SECURE CHECKOUT</div><div class="soumik-checkout-heading"><div><h2>Complete Your Payment</h2><p class="soumik-pay-lead">Your application has been submitted. Choose a payment method to continue securely.</p></div><span class="soumik-checkout-lock">🔒 Secure</span></div><section class="soumik-pay-meta soumik-meta-v2" aria-label="Application details"><div><small>Tracking ID</small><b>${safe(a.id)}</b></div><div><small>Applicant</small><b>${safe(a.fullName||a.name||'—')}</b></div><div><small>Mobile Number</small><b>${safe(mobile||'Not provided')}</b></div><div><small>Email Address</small><b>${safe(email||'Not provided')}</b></div><div class="soumik-meta-service"><small>Service</small><b>${safe(SERVICES[a.type]?.name||a.type||'—')}</b></div><div class="soumik-meta-total"><small>Amount to Pay</small><strong>₹${payFee(a).toFixed(2)}</strong></div></section><h3 class="soumik-method-heading">Choose a Payment Method</h3><p class="soumik-method-subtitle">Select online payment or request cash payment verification.</p><div class="soumik-checkout-grid"><button type="button" class="soumik-pay-option" ${window.SOUMIK_RAZORPAY_LIVE_READY ? `onclick="soumikRazorpayStart('${safe(a.id)}')" title="Pay securely using Razorpay"` : 'disabled aria-disabled="true" title="Online payment is temporarily unavailable"'}><span class="soumik-pay-symbol">💳</span><b>Online Payment</b><span>Pay using UPI, debit or credit card, netbanking and other Razorpay-supported methods.</span><span class="soumik-pay-features">✓ Secure checkout &nbsp; ✓ Instant payment status &nbsp; ✓ Receipt after verification</span><em>${window.SOUMIK_RAZORPAY_LIVE_READY ? 'Continue to secure payment →' : location.protocol==='file:' ? 'Open published HTTPS website to pay' : 'Temporarily unavailable — use Cash Payment'}</em></button><button type="button" class="soumik-pay-option" onclick="soumikSelectCash('${safe(a.id)}')"><span class="soumik-pay-symbol">💵</span><b>Cash Payment Request</b><span>Submit a cash payment request to the service owner. Your application remains pending until the owner verifies and approves payment.</span><span class="soumik-pay-features">✓ Owner verification &nbsp; ✓ Request tracking &nbsp; ✓ Status updates</span><em>${status==='CASH_REJECTED'?'↻ Request again':status==='CASH_PENDING'?'Request pending':'Request cash verification →'}</em></button></div><div id="soumikCheckoutStatus" class="soumik-pay-status" role="status" aria-live="polite">${status==='PAID'?'✓ Online Payment Completed':status==='CASH_CONFIRMED'?'✓ Cash Payment Completed':status==='CASH_PENDING'?'💵 Cash Payment — Awaiting Owner Confirmation':status==='CASH_REJECTED'?'Cash Request Rejected':'Payment Pending'}</div><div class="soumik-download-actions"><button class="btn outline" onclick="soumikApplicationPdf('${safe(a.id)}')">Application PDF</button><button class="btn outline" onclick="soumikReceiptPdf('${safe(a.id)}')">Download Paid Receipt</button><button class="btn outline" onclick="openReceipt('${safe(a.id)}')">View Application</button></div><p class="soumik-payment-disclaimer">Cash requests are confirmed only after the owner verifies payment.</p><div class="soumik-checkout-help"><strong>Need assistance with payment?</strong><span>WhatsApp: <a href="https://wa.me/919593106177" target="_blank" rel="noopener">+91 9593106177</a></span><span>Email: <a href="mailto:tutotisonlines@gmail.com">tutotisonlines@gmail.com</a></span></div></main>`;
+ root.innerHTML=`<main class="soumik-checkout soumik-checkout-v2"><div class="soumik-pay-eyebrow">SOUMIK ONLINE <span class="soumik-checkout-dot">•</span> SECURE CHECKOUT</div><div class="soumik-checkout-heading"><div><h2>Complete Your Payment</h2><p class="soumik-pay-lead">Your application has been submitted. Choose a payment method to continue securely.</p></div><span class="soumik-checkout-lock">🔒 Secure</span></div><section class="soumik-pay-meta soumik-meta-v2" aria-label="Application details"><div><small>Tracking ID</small><b>${safe(a.id)}</b></div><div><small>Applicant</small><b>${safe(a.fullName||a.name||'—')}</b></div><div><small>Mobile Number</small><b>${safe(mobile||'Not provided')}</b></div><div><small>Email Address</small><b>${safe(email||'Not provided')}</b></div><div class="soumik-meta-service"><small>Service</small><b>${safe(SERVICES[a.type]?.name||a.type||'—')}</b></div><div class="soumik-meta-total"><small>Amount to Pay</small><strong>₹${payFee(a).toFixed(2)}</strong></div></section><h3 class="soumik-method-heading">Choose a Payment Method</h3><p class="soumik-method-subtitle">Online payment is temporarily unavailable. You can request cash payment verification.</p><div class="soumik-checkout-grid"><button type="button" class="soumik-pay-option" disabled aria-disabled="true" title="Online payment is temporarily unavailable"><span class="soumik-pay-symbol">💳</span><b>Online Payment</b><span>Online payment is temporarily unavailable.</span><em>Temporarily unavailable — use Cash Payment</em></button><button type="button" class="soumik-pay-option" onclick="soumikSelectCash('${safe(a.id)}')"><span class="soumik-pay-symbol">💵</span><b>Cash Payment Request</b><span>Submit a cash payment request to the service owner. Your application remains pending until the owner verifies and approves payment.</span><span class="soumik-pay-features">✓ Owner verification &nbsp; ✓ Request tracking &nbsp; ✓ Status updates</span><em>${status==='CASH_REJECTED'?'↻ Request again':status==='CASH_PENDING'?'Request pending':'Request cash verification →'}</em></button></div><div id="soumikCheckoutStatus" class="soumik-pay-status" role="status" aria-live="polite">${status==='PAID'?'✓ Online Payment Completed':status==='CASH_CONFIRMED'?'✓ Cash Payment Completed':status==='CASH_PENDING'?'💵 Cash Payment — Awaiting Owner Confirmation':status==='CASH_REJECTED'?'Cash Request Rejected':'Payment Pending'}</div><div class="soumik-download-actions"><button class="btn outline" onclick="soumikApplicationPdf('${safe(a.id)}')">Application PDF</button><button class="btn outline" onclick="soumikReceiptPdf('${safe(a.id)}')">Download Paid Receipt</button><button class="btn outline" onclick="openReceipt('${safe(a.id)}')">View Application</button></div><p class="soumik-payment-disclaimer">Cash requests are confirmed only after the owner verifies payment.</p><div class="soumik-checkout-help"><strong>Need assistance with payment?</strong><span>WhatsApp: <a href="https://wa.me/919593106177" target="_blank" rel="noopener">+91 9593106177</a></span><span>Email: <a href="mailto:tutotisonlines@gmail.com">tutotisonlines@gmail.com</a></span></div></main>`;
  window.scrollTo(0,0);
 }
 function setStatus(s){const el=document.getElementById('soumikCheckoutStatus');if(el)el.textContent=s;}
@@ -7053,115 +7053,7 @@ document.addEventListener('DOMContentLoaded',()=>{const root=document.getElement
 document.addEventListener('change',e=>{if(e.target?.id==='lang')localizeButtons()},true);
 })();
 </script>
-<script id="soumik-razorpay-integration-staged">
-/* Live checkout: only accept live key IDs from the trusted order Edge Function.
-   Complete an end-to-end low-value payment and refund test before public rollout. */
-// Never open a live payment gateway from a downloaded file:// copy.
-// HTTPS only enables the *attempt*; the order and signature still require
-// successfully deployed, authenticated Supabase Edge Functions.
-window.SOUMIK_RAZORPAY_LIVE_READY = location.protocol === 'https:';
-window.SOUMIK_RAZORPAY_TEST_ONLY = false;
-(function(){
-  let busy=false;
-  function status(message){const el=document.getElementById('soumikCheckoutStatus');if(el)el.textContent=message;}
-  function loadCheckout(){return new Promise((resolve,reject)=>{
-    if(typeof window.Razorpay==='function')return resolve();
-    const script=document.createElement('script');script.src='https://checkout.razorpay.com/v1/checkout.js';
-    script.onload=()=>resolve();script.onerror=()=>reject(Error('Razorpay checkout could not load'));
-    document.head.appendChild(script);
-  });}
-  function client(){
-    // The SDK is loaded from CDN. Retry client initialization if it was not
-    // available at initial script parse time.
-    try{window.soumikSupabaseReady?.();}catch(_e){}
-    return window.soumikSupabase;
-  }
-  async function explainEdgeError(name,error){
-    const status=Number(error?.context?.status||0);
-    const code=String(error?.context?.headers?.get?.('sb-error-code')||'').trim();
-    let detail='';
-    try{const d=await error.context?.clone?.().json();detail=String(d?.error||d?.message||'').trim();}catch(_e){}
-    if(status===404||/NOT_FOUND|FUNCTION_NOT_FOUND/i.test(code))
-      return `Supabase Edge Function "${name}" was not found (404). Deploy it in the same Supabase project used by this website.`;
-    if(status===401||status===403)
-      return `Supabase Edge Function "${name}" refused authorization (${status}). Check JWT/API key and function auth settings.`;
-    if(status>=500)
-      return `Supabase Edge Function "${name}" failed on the server (${status}). Open Edge Functions > ${name} > Logs in Supabase.`;
-    if(error?.name==='FunctionsFetchError'||/Failed to send a request to the Edge Function|Failed to fetch|network/i.test(error?.message||''))
-      return `Cannot connect to Supabase Edge Function "${name}". Check that it is deployed under this exact name, that OPTIONS/CORS works, and the project URL and network are correct. Open Supabase Edge Functions logs.`;
-    return `Payment server "${name}" returned an error${status?' ('+status+')':''}: ${detail||error?.message||'Unknown error'}`;
-  }
-  async function invoke(name,body){
-    if(location.protocol==='file:')
-      throw Error('Online payment cannot be tested from a downloaded HTML file. Open the published HTTPS website after deploying the Supabase payment functions.');
-    if(location.protocol!=='https:')
-      throw Error('Open the published HTTPS website to continue to secure payment.');
-    const sb=client();if(!sb)throw Error('Supabase did not initialize. Check your internet connection and Supabase project settings.');
-    const {data,error}=await sb.functions.invoke(name,{body});
-    if(error)throw Error(await explainEdgeError(name,error));
-    if(data?.error)throw Error(`Payment server "${name}": ${String(data.error).slice(0,220)}`);
-    return data;
-  }
-  window.soumikRazorpayStart=async function(trackingId){
-    if(!window.SOUMIK_RAZORPAY_LIVE_READY){status('Online payment is not enabled yet. Please use Cash Payment until the final security checks are complete.');return;}
-    if(busy)return;
-    const a=typeof state!=='undefined'&&state.applications?.find(x=>String(x.id)===String(trackingId));
-    if(!a){status('Application not found');return;}
-    if(String(a.paymentStatus||'').toUpperCase()==='PAID'||String(a.paymentStatus||'').toUpperCase()==='CASH_CONFIRMED'||(String(a.paymentMethod||'').toLowerCase()==='cash'&&String(a.paymentStatus||'').toUpperCase()!=='CASH_REJECTED')){
-      status('Online payment is unavailable for paid or active Cash applications.');return;
-    }
-    const phone=String(a.mobile||a.phone||a.newMobile||a.contactNumber||'').replace(/\D/g,'').replace(/^91(?=\d{10}$)/,'');
-    if(!/^[6-9]\d{9}$/.test(phone)){status('A valid application mobile number is required');return;}
-    busy=true;
-    const onlineBusyButton=document.querySelector('.soumik-pay-option[onclick*="soumikRazorpayStart"]');
-    if(onlineBusyButton){onlineBusyButton.classList.add('is-loading');onlineBusyButton.setAttribute('aria-busy','true');onlineBusyButton.disabled=true;}
-    try{
-      status('Connecting to Supabase payment server…');
-      const [order]=await Promise.all([invoke('razorpay-create-order',{tracking_id:trackingId,customer_phone:phone}),loadCheckout()]);
-      status('Opening secure Razorpay checkout…');
-      if(!order?.success||!/^order_[A-Za-z0-9]+$/.test(order.razorpay_order_id)||!/^rzp_(live|test)_[A-Za-z0-9]+$/.test(order.key_id)||!Number.isSafeInteger(order.amount)||order.amount<100)throw Error('Invalid payment order');
-      if(!/^rzp_live_[A-Za-z0-9]+$/.test(order.key_id))throw Error('Live payment is not configured: Supabase returned a non-live Razorpay key. No checkout was opened.');
-      window.__soumikVerifiedCheckoutOrder=window.__soumikVerifiedCheckoutOrder||Object.create(null);
-      window.__soumikVerifiedCheckoutOrder[String(trackingId)]={razorpay_order_id:order.razorpay_order_id,amount:order.amount};
-      await new Promise((resolve,reject)=>{
-        const checkout=new window.Razorpay({key:order.key_id,amount:order.amount,currency:'INR',name:'SOUMIK ONLINE',description:'Application '+trackingId,order_id:order.razorpay_order_id,
-          prefill:{name:a.fullName||'',contact:phone,email:a.email||''},
-          handler:async response=>{try{
-            status('Payment received. Verifying with server…');
-            const verified=await invoke('razorpay-verify-payment',response);
-            if(!verified?.verified||verified.payment_status!=='PAID'||verified.tracking_id!==trackingId)throw Error('Server verification not confirmed');
-            a.paymentStatus='PAID';a.paymentMethod='Online';a.paidAt=new Date().toISOString();
-            try{save();}catch(_){}
-            status('Payment verified successfully. Preparing your paid invoice…');
-            let receiptReady=false;
-            try {
-              await window.soumikVerifiedPaidInvoice(a, verified, response);
-              receiptReady=true;
-              status('Payment verified. Receipt download requested. If it did not save, tap Download Receipt PDF below.');
-            } catch (pdfError) {
-              status('Payment verified. Automatic receipt download failed: '+(pdfError?.message||pdfError)+'. Please use Download Receipt PDF below.');
-            }
-            // Never navigate away immediately after requesting a download: browsers
-            // can cancel the download or block it after an async payment callback.
-            // Provide a user-initiated retry on this page and a separate Home button.
-            try{window.soumikShowPaidReceiptActions?.(a,verified,response,receiptReady);}catch(e){console.warn('Receipt actions:',e)}
-            // V59: A second, Design #1 application PDF is available after VERIFIED online payment.
-            // Do not show success or change state before razorpay-verify-payment returns PAID.
-            if(typeof window.so59OnlineVerified==='function'){
-              try{await window.so59OnlineVerified(a,verified)}catch(postError){console.warn('Online receipt / Home:',postError)}
-            }
-            resolve();
-          }catch(e){reject(e);}},
-          modal:{ondismiss:()=>reject(Error('Payment window closed. If money was debited, contact support with your payment reference before retrying.'))}
-        });
-        checkout.on('payment.failed',()=>reject(Error('Payment failed. Please check your bank or Razorpay status.')));
-        checkout.open();
-      });
-    }catch(e){status('Online payment: '+(e?.message||'Unable to process payment'));}
-    finally{busy=false;if(onlineBusyButton){onlineBusyButton.disabled=false;onlineBusyButton.classList.remove('is-loading');onlineBusyButton.removeAttribute('aria-busy');}}
-  };
-})();
-</script>
+<!-- Online payment integration removed; new gateway configuration required before re-enabling. -->
 <script id="soumik-verified-invoice-download">
 /* A4 branded receipt; no external PDF dependency. The paid receipt is issued
    only from a verified server response. Stored receipt metadata is scoped to
@@ -10465,7 +10357,7 @@ header.top .soumik-language-control:focus-within{outline:3px solid #80bfff!impor
       else if(status==='CASH_CONFIRMED')statusEl.textContent='✓ Cash Payment Completed — Owner Confirmed';
       else if(status==='PAID')statusEl.textContent='✓ Online Payment Completed';
       else if(status==='CASH_REJECTED')statusEl.textContent='Cash Request Rejected — You can try again';
-      else statusEl.textContent='Payment Pending — Choose Online Payment or Cash Request';
+      else statusEl.textContent='Payment Pending — Choose Cash Payment Request';
     }
     statusEl.dataset.so57Loaded='1';
     const row=main.querySelector('.soumik-download-actions');if(row){
