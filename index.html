@@ -2785,7 +2785,7 @@ function adminPage(){
  const allRecords=state.applications.slice();
  // V61: All Applications is the PAID queue, never all submitted/unfinished records.
  const all=allRecords.filter(a=>window.so61IsVerifiedPaid?.(a)===true || so67Cancelled(a));
- const paymentQueue=allRecords.filter(a=>!so67Cancelled(a)&&window.so61IsVerifiedPaid?.(a)!==true);
+ const paymentQueue=allRecords.filter(a=>!so67Cancelled(a)&&window.so61IsVerifiedPaid?.(a)!==true&&(String(a.paymentStatus||'').toUpperCase()==='CASH_PENDING'||!window.so69TestReceiptFor?.(a.id)));
  const cashRequests=paymentQueue.filter(a=>String(a.paymentStatus||'').toUpperCase()==='CASH_PENDING');
  const otherPaymentIssues=paymentQueue.filter(a=>String(a.paymentStatus||'').toUpperCase()!=='CASH_PENDING');
  const filtered=all.filter(a=>(adminCategory==='all'||a.type===adminCategory)&&(adminFilter==='all'||a.status===adminFilter));
@@ -4556,8 +4556,9 @@ const appName=SERVICES[a.type]?.name||a.serviceName||a.type||'Application';
 const payRaw=String(a.paymentStatus||'PENDING').toUpperCase().replace(/\s+/g,'_');
 const isPaid=/^(PAID|CASH_CONFIRMED|CONFIRMED|VERIFIED|SUCCESS|SUCCESSFUL|COMPLETED)$/.test(payRaw);
 const isFailed=/^(FAILED|CASH_REJECTED|REJECTED|PAYMENT_FAILED|CANCELLED)$/.test(payRaw);
-const paymentDisplay=payRaw==='CASH_CONFIRMED'?'CASH CONFIRMED':payRaw.replace(/_/g,' ');
-const payColor=isPaid?C.green:isFailed?'#c23e3e':C.orange;
+const isTestComplete=payRaw==='TEST_PAID';
+const paymentDisplay=isTestComplete?'TEST COMPLETE':payRaw==='CASH_CONFIRMED'?'CASH CONFIRMED':payRaw==='PAID'?'PAYMENT COMPLETE':payRaw.replace(/_/g,' ');
+const payColor=(isPaid||isTestComplete)?C.green:isFailed?'#c23e3e':C.orange;
 const fee=Number(a.fee??SERVICES[a.type]?.fee??0);
 const amount='₹'+new Intl.NumberFormat('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number.isFinite(fee)?fee:0);
 const currentState=String(a.status||'Submitted');
@@ -4623,11 +4624,11 @@ box(51,1017,1138,192,15,'#ffffff','#1681e0',2);
 const payRows=[['Payment Method',/^cash/i.test(String(a.paymentMethod||''))?'Cash Payment':(a.paymentMethod||'Not selected')],['Amount',amount],['Payment Date',(a.paymentDate||a.cashConfirmedAt)?formatDate(a.paymentDate||a.cashConfirmedAt,true):'Not recorded']];
 payRows.forEach(([label,value],i)=>{const yy=1062+i*50;rowIcon(101,yy,i,i===0?'credit':i===1?'rupee':'calendar');text(label,140,yy,21,C.ink,true,246);text(':',390,yy,21,C.ink,true);text(value,414,yy,22,C.ink,true,270);if(i<2){x.strokeStyle='#d3e6f5';x.beginPath();x.moveTo(94,yy+14);x.lineTo(699,yy+14);x.stroke();}});
 x.strokeStyle='#abc5e3';x.lineWidth=2;x.beginPath();x.moveTo(718,1034);x.lineTo(718,1186);x.stroke();
-box(756,1035,401,157,17,isPaid?'#e0f8e9':isFailed?'#ffe8e7':'#fff0ba',isPaid?'#8fd1a8':isFailed?'#f0a19a':'#ffe08a',2);
+box(756,1035,401,157,17,(isPaid||isTestComplete)?'#e0f8e9':isFailed?'#ffe8e7':'#fff0ba',(isPaid||isTestComplete)?'#8fd1a8':isFailed?'#f0a19a':'#ffe08a',2);
 // Clock/status symbol as in Design 1.
 x.save();x.strokeStyle=payColor;x.lineWidth=7;x.beginPath();x.arc(818,1115,35,0,Math.PI*2);x.stroke();x.beginPath();x.moveTo(818,1091);x.lineTo(818,1119);x.lineTo(836,1130);x.stroke();x.restore();
 text('PAYMENT STATUS',1038,1080,22,'#252018',true,235,'center');
-box(870,1094,252,61,19,isPaid?'#07864e':isFailed?'#b93030':'#b8660b');text(paymentDisplay,996,1137,paymentDisplay.length>14?20:paymentDisplay.length>10?23:30,'#fff',true,241,'center');
+box(870,1094,252,61,19,(isPaid||isTestComplete)?'#07864e':isFailed?'#b93030':'#b8660b');text(paymentDisplay,996,1137,paymentDisplay.length>14?20:paymentDisplay.length>10?23:30,'#fff',true,241,'center');
 // Full address in the reference-style compact card.
 section(1233,'ADDRESS DETAILS',C.blue,'location');
 box(51,1275,1138,136,16,'#ffffff','#1681e0',2);
@@ -7162,14 +7163,15 @@ function record(a,v,r,serverOrder){
  return {amount_paise:amount,payment_id:paymentId,order_id:esc(v.razorpay_order_id||v.order_id||r?.razorpay_order_id),method:esc(v.method||v.payment_method)||'Razorpay Online',paid_at:esc(v.paid_at||v.payment_date)||new Date().toISOString()};
 }
 async function download(a,p){const blob=jpegPdf(drawReceipt(a,p));const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='SOUMIK-ONLINE-PAID-'+safeName(a.id)+'.pdf';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);return blob;}
-window.so69DownloadTestReceipt=function(v){
- if(typeof admin==='undefined'||!admin||v?.test_mode!==true||v.payment_status!=='TEST_PAID'||!Number.isSafeInteger(v.amount)||v.currency!=='INR')throw Error('Verified test receipt required');
- const c=document.createElement('canvas');c.width=1240;c.height=1754;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#123b91';x.fillRect(0,0,c.width,210);
- function text(t,y,size=32,color='#17315c'){x.fillStyle=color;x.font='bold '+size+'px Arial';x.fillText(String(t),70,y,1100);}
- text('SOUMIK ONLINE',90,50,'#fff');text('TEST PAYMENT RECEIPT',155,38,'#fff');text('TEST ONLY — NO REAL MONEY COLLECTED',310,39,'#a32323');
- const rows=[['Tracking ID',v.tracking_id],['Test payment ID',v.razorpay_payment_id],['Test order ID',v.razorpay_order_id],['Test amount','INR '+(v.amount/100).toFixed(2)],['Status','TEST_PAID — Confirmed'],['Verified at',new Date(v.paid_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST']];
- let y=430;for(const [k,val] of rows){text(k,y,28,'#526381');text(val,y+50,34);y+=145;}
- text('Not a paid invoice. Does not unlock application services.',1450,28,'#a32323');const blob=jpegPdf(c);const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='SOUMIK-ONLINE-TEST-'+safeName(v.tracking_id)+'.pdf';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);return blob;
+window.so69DownloadTestReceipt=async function(v){
+ if(typeof admin==='undefined'||!admin||v?.test_mode!==true||v.payment_status!=='TEST_PAID'||!Number.isSafeInteger(v.amount)||v.currency!=='INR'||window.so69TestReceiptFor?.(v.tracking_id)!==v)throw Error('Verified test receipt required');
+ const a=state.applications.find(z=>String(z.id)===String(v.tracking_id));
+ if(!a||a._so58PaymentOnly||so67Cancelled(a))throw Error('Application unavailable');
+ const copy={...a,paymentMethod:'Razorpay Online (Test)',paymentStatus:'TEST_PAID',paymentDate:v.paid_at,fee:v.amount/100};
+ const c=await window.soumikBuildApplicationReceiptImage(copy),x=c.getContext('2d');
+ x.fillStyle='#fff4d5';x.fillRect(79,1598,c.width-158,45);x.strokeStyle='#be7508';x.lineWidth=2;x.strokeRect(79,1598,c.width-158,45);
+ x.font='bold 19px Arial, sans-serif';x.textAlign='center';x.fillStyle='#935306';x.fillText('TEST PAYMENT COMPLETE — NO REAL MONEY COLLECTED',c.width/2,1627);
+ const blob=jpegPdf(c),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='SOUMIK_ONLINE_TEST_APPLICATION_RECEIPT_'+safeName(v.tracking_id)+'.pdf';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),90000);return blob;
 };
 window.soumikVerifiedPaidInvoice=async function(a,v,r){
  if(v?.verified!==true||v?.payment_status!=='PAID'||esc(v?.tracking_id)!==esc(a?.id))throw Error('Server verification is required');
@@ -10961,7 +10963,7 @@ function so67Cancelled(a){return /^(cancelled|canceled)$/i.test(String(a?.status
    const online=document.querySelector('[data-so68-online]');if(online&&online.dataset.so68Online===v.tracking_id){online.disabled=true;online.setAttribute('aria-disabled','true');}
    const st=document.getElementById('soumikCheckoutStatus');if(st)st.textContent='✓ Test Payment Confirmed — ₹'+(v.amount/100).toFixed(2)+' (no real money collected).';else W.soumikNotify?.('Test Payment Confirmed — no real money collected.','success');
    let btn=document.getElementById('so69-test-receipt');if(!btn){btn=document.createElement('button');btn.id='so69-test-receipt';btn.type='button';btn.className='btn outline';btn.textContent='Download Test Receipt PDF';if(st)st.insertAdjacentElement('afterend',btn);}
-   const download=()=>{try{W.so69DownloadTestReceipt(v);}catch(e){status('Test payment confirmed. Receipt download failed: '+e.message);}};btn.onclick=download;if(automatic)download();
+   const download=async()=>{try{await W.so69DownloadTestReceipt(v);return true;}catch(e){status('Test payment confirmed. Receipt download failed: '+e.message);return false;}};btn.onclick=download;if(automatic)return download();
  }
  W.so69TestReceiptFor=function(id){return ledger.get(String(id));};
  W.so69ShowTestReceipt=function(id){if(!owner()||so67Cancelled(get(id)))return;const v=ledger.get(String(id));if(v)receiptActions(v,false);};
@@ -10980,7 +10982,7 @@ function so67Cancelled(a){return /^(cancelled|canceled)$/i.test(String(a?.status
      const rz=new W.Razorpay({key:o.key_id,amount:o.amount,currency:o.currency,order_id:o.razorpay_order_id,name:'SOUMIK ONLINE',description:'Application payment test',handler:async r=>{
        if(callbackStarted)return;callbackStarted=true;status('Verifying and saving test payment…');
        try{if(r.razorpay_order_id!==o.razorpay_order_id)throw Error('Order mismatch');const v=checkReceipt(await invoke('razorpay-verify-payment',{razorpay_order_id:o.razorpay_order_id,razorpay_payment_id:r.razorpay_payment_id,razorpay_signature:r.razorpay_signature}),id);
-         if(v.verified!==true||v.razorpay_order_id!==o.razorpay_order_id||v.razorpay_payment_id!==r.razorpay_payment_id||v.amount!==o.amount)throw Error('Verification response mismatch');ledger.set(id,v);receiptActions(v,true);
+         if(v.verified!==true||v.razorpay_order_id!==o.razorpay_order_id||v.razorpay_payment_id!==r.razorpay_payment_id||v.amount!==o.amount)throw Error('Verification response mismatch');ledger.set(id,v);const requested=await receiptActions(v,true);if(requested){setTimeout(()=>{if(owner()&&document.getElementById('soumikCheckoutStatus'))go('home');},1800);}
        }catch(e){status('Test payment not confirmed in database: '+e.message+'. Check Razorpay and Supabase before retrying.');}finally{finish();}
      },modal:{ondismiss:()=>{if(!callbackStarted){status('Checkout closed. Payment not confirmed.');finish();}}}});
      rz.on('payment.failed',r=>{status('Test payment failed: '+(r.error?.description||'Please retry or close checkout'));});rz.open();
@@ -10990,9 +10992,9 @@ function so67Cancelled(a){return /^(cancelled|canceled)$/i.test(String(a?.status
  W.so67RazorpayDialog=function(id=''){if(!owner())return;if(id)return W.so69StartTestPayment(id);W.so28ShowPayments?.('pending');};
  const oldLoad=W.soumikLoadData;
  W.soumikLoadData=async function(...args){const result=await oldLoad.apply(this,args);ledger.clear();if(!owner())return result;try{for(let offset=0;;offset+=500){const data=await invoke('razorpay-verify-payment',{action:'list_test_receipts',offset});if(!Array.isArray(data.receipts))throw Error('Invalid test ledger');for(const row of data.receipts){const v=checkReceipt({...row,test_mode:true},String(row.tracking_id));ledger.set(v.tracking_id,v);}if(data.receipts.length<500)break;}W.so69LedgerError='';}catch(e){ledger.clear();W.so69LedgerError=e.message;}return result;};
- W.so69TestPanel=function(){const q=document.getElementById('soumikPaymentQueue');if(!owner()||!q)return;const previous=document.getElementById('so69-test-confirmed');previous?.remove();const section=document.createElement('section');section.id='so69-test-confirmed';section.className='so61-unpaid-queue';const h=document.createElement('h3');h.textContent='Confirmed Test Payments — '+ledger.size;section.append(h);const note=document.createElement('p');note.textContent=W.so69LedgerError?'Test ledger unavailable: '+W.so69LedgerError:'Test only. Actual payment status and cash requests are unchanged.';section.append(note);for(const [id,v] of ledger){const a=get(id);if(!a||so67Cancelled(a))continue;const line=document.createElement('div');line.className='so52-paid-line';const text=document.createElement('span');text.textContent=id+' · TEST_PAID · ₹'+(v.amount/100).toFixed(2);const button=document.createElement('button');button.type='button';button.className='btn outline mini';button.textContent='Test Receipt PDF';button.onclick=()=>W.so69DownloadTestReceipt(v);line.append(text,button);section.append(line);}q.prepend(section);};
+ W.so69TestPanel=function(){const q=document.querySelector('#so28advanced .so28-inner');if(!owner()||!q)return;const previous=document.getElementById('so69-test-confirmed');previous?.remove();const section=document.createElement('section');section.id='so69-test-confirmed';section.className='so61-unpaid-queue';const h=document.createElement('h3');h.textContent='Confirmed Test Payments — '+ledger.size;section.append(h);const note=document.createElement('p');note.textContent=W.so69LedgerError?'Test ledger unavailable: '+W.so69LedgerError:'Test only. Actual payment status and cash requests are unchanged.';section.append(note);for(const [id,v] of ledger){const a=get(id);if(!a||so67Cancelled(a))continue;const line=document.createElement('div');line.className='so52-paid-line';const text=document.createElement('span');text.textContent=id+' · TEST_PAID · ₹'+(v.amount/100).toFixed(2);const button=document.createElement('button');button.type='button';button.className='btn outline mini';button.textContent='Test Receipt PDF';button.onclick=async()=>{try{await W.so69DownloadTestReceipt(v);}catch(e){W.soumikNotify?.(e.message,'error');}};line.append(text,button);section.append(line);}q.prepend(section);};
  const previousShow=W.so28ShowPayments;W.so28ShowPayments=function(...args){const r=previousShow.apply(this,args);W.so69TestPanel();return r;};
- const observer=new MutationObserver(()=>{if(owner()&&document.getElementById('soumikPaymentQueue')&&!document.getElementById('so69-test-confirmed'))W.so69TestPanel();});observer.observe(document.getElementById('app'),{childList:true,subtree:true});
+ const observer=new MutationObserver(()=>{if(owner()&&document.getElementById('so28advanced')&&!document.getElementById('so69-test-confirmed'))W.so69TestPanel();});observer.observe(document.getElementById('app'),{childList:true,subtree:true});
 })();
 
 </script>
