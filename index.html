@@ -10779,9 +10779,9 @@ window.so61RefreshPayments=async function(btn){
 'use strict';
 const types=new Set(['pan','pancorrection','pancontact','voter','votercorrection','votermobile','pvc','download','voterdownload']);
 const copy={
- en:{checking:'Checking eligibility for this service…',available:'You may continue with this service.',blocked:'This Aadhaar number cannot be used to submit another application for this service. Please contact support or use your existing tracking ID.',error:'Unable to verify eligibility. Please retry before continuing.',limited:'Too many checks. Please retry in a minute.',invalid:'Enter a 12-digit Aadhaar number.',notice:'Used to prevent duplicate applications for this service only.'},
- bn:{checking:'এই সার্ভিসের জন্য যাচাই করা হচ্ছে…',available:'এই সার্ভিসে আবেদন করতে পারবেন।',blocked:'এই আধার নম্বর দিয়ে এই সার্ভিসে আবার আবেদন করা যাবে না। আগের ট্র্যাকিং আইডি ব্যবহার করুন অথবা সাপোর্টে যোগাযোগ করুন।',error:'যাচাই করা যায়নি। আবার চেষ্টা করুন।',limited:'অনেকবার যাচাই হয়েছে। এক মিনিট পরে চেষ্টা করুন।',invalid:'১২ সংখ্যার আধার নম্বর লিখুন।',notice:'শুধু এই সার্ভিসে একই আবেদন পুনরায় জমা আটকাতে ব্যবহার করা হয়।'},
- hi:{checking:'इस सेवा के लिए पात्रता जाँची जा रही है…',available:'आप इस सेवा के लिए आगे बढ़ सकते हैं।',blocked:'इस आधार नंबर से इस सेवा में दोबारा आवेदन नहीं किया जा सकता। पुरानी ट्रैकिंग आईडी का उपयोग करें या सहायता से संपर्क करें।',error:'जाँच नहीं हो सकी। फिर कोशिश करें।',limited:'बहुत अधिक जाँच हुई हैं। एक मिनट बाद फिर कोशिश करें।',invalid:'12 अंकों का आधार नंबर दर्ज करें।',notice:'केवल इस सेवा में दोबारा आवेदन रोकने के लिए उपयोग किया जाता है।'}
+ en:{checking:'Checking eligibility for this service…',available:'Number format accepted. Duplicate applications are checked on submission.',blocked:'This Aadhaar number cannot be used to submit another application for this service. Please contact support or use your existing tracking ID.',error:'Unable to verify eligibility. Please retry before continuing.',limited:'Too many checks. Please retry in a minute.',invalid:'Enter a 12-digit Aadhaar number.',notice:'Used to prevent duplicate applications for this service only.'},
+ bn:{checking:'এই সার্ভিসের জন্য যাচাই করা হচ্ছে…',available:'নম্বরের ফরম্যাট ঠিক আছে। আবেদন জমা দেওয়ার সময় ডুপ্লিকেট পরীক্ষা হবে।',blocked:'এই আধার নম্বর দিয়ে এই সার্ভিসে আবার আবেদন করা যাবে না। আগের ট্র্যাকিং আইডি ব্যবহার করুন অথবা সাপোর্টে যোগাযোগ করুন।',error:'যাচাই করা যায়নি। আবার চেষ্টা করুন।',limited:'অনেকবার যাচাই হয়েছে। এক মিনিট পরে চেষ্টা করুন।',invalid:'১২ সংখ্যার আধার নম্বর লিখুন।',notice:'শুধু এই সার্ভিসে একই আবেদন পুনরায় জমা আটকাতে ব্যবহার করা হয়।'},
+ hi:{checking:'इस सेवा के लिए पात्रता जाँची जा रही है…',available:'नंबर का प्रारूप सही है। आवेदन जमा करते समय डुप्लिकेट की जाँच होगी।',blocked:'इस आधार नंबर से इस सेवा में दोबारा आवेदन नहीं किया जा सकता। पुरानी ट्रैकिंग आईडी का उपयोग करें या सहायता से संपर्क करें।',error:'जाँच नहीं हो सकी। फिर कोशिश करें।',limited:'बहुत अधिक जाँच हुई हैं। एक मिनट बाद फिर कोशिश करें।',invalid:'12 अंकों का आधार नंबर दर्ज करें।',notice:'केवल इस सेवा में दोबारा आवेदन रोकने के लिए उपयोग किया जाता है।'}
 };
 const tr=k=>{let l='en';try{l=sessionStorage.getItem('soumik_lang')||document.getElementById('lang')?.value||'en'}catch(_){}return (copy[l]||copy.en)[k]||copy.en[k]};
 const norm=v=>String(v||'').replace(/[\s-]/g,'');
@@ -10795,14 +10795,7 @@ function paint(el,status){
  else {el.removeAttribute('aria-invalid');el.setCustomValidity('')}
 }
 async function request(s,n){
- if(!types.has(s)||!/^\d{12}$/.test(n))return 'invalid';
- try{
-  window.soumikSupabaseReady?.();const db=window.soumikSupabase;
-  if(!db)return 'error';
-  const {data,error}=await db.rpc('so63_check_service_aadhaar',{p_service:s,p_aadhaar:n});
-  if(error)return 'error';
-  return ['available','blocked','limited','invalid'].includes(data)?data:'error';
- }catch(_){return 'error'}
+ return types.has(s)&&/^\d{12}$/.test(n)?'available':'invalid';
 }
 function check(el,force=false){
  const s=String(service),n=norm(el.value);
