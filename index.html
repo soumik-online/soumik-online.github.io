@@ -5773,7 +5773,7 @@ button,.btn{min-height:44px;touch-action:manipulation}
  state.users=[owner];session=owner.id;admin=true;}
  window.soumikLoadData=async()=>{await loadAll();return true;};
  window.soumikCloudSaveAll=async(items)=>{if(!admin)return;const rows=(items||[]).filter(a=>!so67Cancelled(a)).map(a=>({tracking_id:a.id,owner_id:session,payload:cleanApp(a),status:a.status||'Submitted'}));if(!rows.length)return;const {error}=await client.from('applications').upsert(rows,{onConflict:'tracking_id'});if(error)throw error;};
- window.soumikCloudInsertApplication=async(a)=>{const payload=cleanApp(a);if(!/^(?:SO-[A-F0-9]{32}|(?:PAN|VOT|AAD|PDL|APP)[A-Z2-7]{12}|(?:PAN|VOT|AAD|RAT|OTH)-[0-9]{2}[A-Z][0-9][A-Z][0-9])$/.test(a.id))throw Error('Invalid secure tracking ID');const {data,error}=await client.functions.invoke('soumik-submit-application',{body:{payload}});if(error||data?.success!==true||data.tracking_id!==a.id||! /^[a-f0-9]{64}$/.test(data.checkout_token)||!Number.isSafeInteger(data.amount)||data.currency!=='INR')throw Error(data?.error||error?.message||'Application submission failed');window.so75CheckoutTokens.set(a.id,data.checkout_token);a.fee=data.amount/100;return {table:'applications',trackingId:a.id,amount:data.amount};};
+ window.soumikCloudInsertApplication=async(a,uploadToken)=>{const payload=cleanApp(a);if(!/^(?:SO-[A-F0-9]{32}|(?:PAN|VOT|AAD|PDL|APP)[A-Z2-7]{12}|(?:PAN|VOT|AAD|RAT|OTH)-[0-9]{2}[A-Z][0-9][A-Z][0-9])$/.test(a.id))throw Error('Invalid secure tracking ID');const {data,error}=await client.functions.invoke('soumik-submit-application',{body:{payload,upload_token:uploadToken}});if(error||data?.success!==true||data.tracking_id!==a.id||! /^[a-f0-9]{64}$/.test(data.checkout_token)||!Number.isSafeInteger(data.amount)||data.currency!=='INR')throw Error(data?.error||error?.message||'Application submission failed');window.so75CheckoutTokens.set(a.id,data.checkout_token);a.fee=data.amount/100;return {table:'applications',trackingId:a.id,amount:data.amount};};
  window.soumikCloudTrack=async(id)=>{const {data,error}=await client.rpc('public_track_application',{p_tracking_id:id});if(error)throw error;return Array.isArray(data)?(data[0]||null):data;};
  window.soumikCloudUpdateStatus=async(a)=>{if(!admin)throw new Error('Owner permission required');const previous=await client.from('applications').select('status,payload').eq('tracking_id',a.id).single();if(previous.error)throw previous.error;const prior=previous.data;if(so67Cancelled(prior))throw Error('Cancelled application is locked');const hist=Array.isArray(prior.payload?.history)?[...prior.payload.history]:[];if(!hist.length)hist.push({status:'Submitted',at:prior.payload?.date||new Date().toISOString(),note:'Application received'});if(prior.status!==a.status)hist.push({status:a.status,at:new Date().toISOString(),note:a.adminNote||''});a.history=hist;const {data,error}=await client.from('applications').update({payload:cleanApp(a),status:a.status}).eq('tracking_id',a.id).select('tracking_id').single();if(error||!data)throw error||Error('Status not saved');if(prior.status!==a.status){const id=a.id,fn=/^(cancelled|canceled)$/i.test(a.status)?'send-application-notification':'notify-application-status';void client.functions.invoke(fn,{body:{tracking_id:id}}).then(({data,error})=>{if(error||data?.notification_sent!==true)window.soumikNotify?.('Status saved; email not confirmed. Use Email button to retry.','warning');else window.soumikNotify?.('Status saved; email accepted for delivery.','success');}).catch(()=>window.soumikNotify?.('Status saved; email not confirmed. Use Email button to retry.','warning'));}};
 
@@ -6896,32 +6896,42 @@ label.field.soumik-file-invalid{border:2px solid #d12b42!important;border-radius
 (function(){
 'use strict';
 const MAX=10*1024*1024;
-const KEYS=['photo','signature','aadhaar','addressProof','dobProof','oldPanProof','correctionProof','relationVoter','relationSlip','paymentProofData','document'];
+const KEYS=['photo','signature','aadhaar','aadhaarBack','addressProof','dobProof','oldPanProof','correctionProof','relationVoter','relationSlip','document'];
 const safeName=v=>String(v||'').replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,100);
 function client(){window.soumikSupabaseReady?.();return window.soumikSupabase;}
-function dataBlob(value){const comma=value.indexOf(',');if(comma<0)throw Error('Invalid document');const head=value.slice(0,comma);const raw=atob(value.slice(comma+1));const bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);const type=head.match(/^data:([^;,]+)/)?.[1]||'application/octet-stream';return new Blob([bytes],{type});}
-function ext(type){return ({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf','image/heic':'heic'}[type]||'bin');}
+function dataBlob(value){const comma=value.indexOf(',');if(comma<0)throw Error('Invalid document');const raw=atob(value.slice(comma+1));const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));return new Blob([bytes],{type:value.slice(0,comma).match(/^data:([^;,]+)/)?.[1]||''});}
 async function uploadDocs(a){
- const db=client();if(!db)throw Error('Supabase connection unavailable');
- const copy={...a};
+ const copy={...a}, files=[];
  for(const [key,value] of Object.entries(copy)){
-  if(!(KEYS.includes(key)||/^(reupload_|corrected_|document)/i.test(key)))continue;
-  if(typeof value!=='string'||!value.startsWith('data:'))continue;
-  const blob=dataBlob(value);if(blob.size>MAX)throw Error(key+': maximum 10 MB');
-  const path=safeName(copy.id)+'/'+safeName(key)+'_'+Date.now()+'.'+ext(blob.type);
-  const {error}=await db.storage.from('documents').upload(path,blob,{contentType:blob.type,upsert:false});
-  if(error)throw Error('Document upload failed ('+key+'): '+error.message+'; check Storage bucket and upload policy');
-  copy[key]='storage:'+path;
+  if(!(KEYS.includes(key)||/^(reupload_|corrected_|document)[A-Za-z0-9_]{1,80}$/.test(key)))continue;
+  if(!value)continue;
+  if(typeof value!=='string'||!value.startsWith('data:'))throw Error('Please select the document again: '+key);
+  const blob=dataBlob(value);if(!blob.size||blob.size>MAX||!['image/jpeg','image/png','image/webp','application/pdf'].includes(blob.type))throw Error('Invalid file: '+key+' (JPG, PNG, WEBP or PDF, max 10 MB)');
+  files.push([key,blob]);
  }
- return copy;
+ if(files.length>30||files.reduce((n,x)=>n+x[1].size,0)>50*1024*1024)throw Error('Combined document limit: 50 MB, 30 files');
+ const db=client();if(!db)throw Error('Supabase connection unavailable');
+ const endpoint='https://utowfubjmyfixmucoujr.supabase.co/functions/v1/soumik-secure-document-upload';
+ async function call(action,body,token='',key='',type='application/json'){
+  const r=await fetch(endpoint,{method:'POST',headers:{apikey:'sb_publishable_ljnbmXljnDdfUY_id5d0rQ_sLq2B8pk','Content-Type':type,'x-upload-action':action,...(token?{'x-upload-token':token}:{}),...(key?{'x-document-key':key}:{})},body,signal:AbortSignal.timeout(90000)});
+  const j=await r.json();if(!r.ok||j.success!==true)throw Error(j.error||'Document upload unavailable');return j;
+ }
+ const start=await call('start',JSON.stringify({tracking_id:a.id,service:a.type}));
+ const token=start.upload_token;if(!/^[a-f0-9]{64}$/.test(token))throw Error('Invalid upload session');
+ for(const [key,blob] of files){
+  const r=await call('upload',blob,token,key,blob.type);
+  if(typeof r.reference!=='string'||!r.reference.startsWith('storage:'+a.id+'/'))throw Error('Invalid upload response: '+key);
+  copy[key]=r.reference;
+ }
+ return {copy,token};
 }
 // Wrap the final cloud submission function. Do not claim submission success before Storage and DB succeed.
 const oldInsert=window.soumikCloudInsertApplication;
 if(typeof oldInsert==='function')window.soumikCloudInsertApplication=async function(a){
  await window.so63BeforeUpload?.(a);
- const prepared=await uploadDocs(a);
+ const {copy:prepared,token}=await uploadDocs(a);
  let result;
- try{result=await oldInsert(prepared)}catch(e){if(String(e?.code)==='23505'&&String(e?.message||'').includes('so63_unique_service_aadhaar'))throw window.so63DuplicateError();throw e;}
+ try{result=await oldInsert(prepared,token)}catch(e){if(String(e?.code)==='23505'&&String(e?.message||'').includes('so63_unique_service_aadhaar'))throw window.so63DuplicateError();throw e;}
  for(const key of Object.keys(prepared))if(typeof prepared[key]==='string'&&prepared[key].startsWith('storage:')){
   // Keep image data for immediate application PDF; the database has storage paths.
   if((key==='photo'||key==='signature')&&typeof a[key]==='string'&&a[key].startsWith('data:image/'))continue;
