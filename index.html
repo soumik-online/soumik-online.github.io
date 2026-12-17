@@ -2378,13 +2378,13 @@ ${field(panContact?'Email ID to Link':'Email Address','email',panContact||!voter
 ${service==='votercorrection'?field('Existing EPIC / Voter Card Number','epicNumber',true):''}
 ${voter?`<label class="field">Relation Type<select id="relationType"><option>Father</option><option>Mother</option><option>Husband</option><option>Other</option></select></label>`:''}
 ${service==='pancorrection'||service==='votercorrection'?`<label class="field span2">Correction Details<textarea id="correctionDetails" placeholder="Which details need correction?"></textarea></label>`:''}
-</div>`:step===1?`<h3>02 — Address Details</h3><p class="muted">Enter the customer's current full address. This address will appear in the application review and receipt.</p><div class="formgrid">${field('House No. / Building / Street','house')}
+</div>`:step===1?`<h3>02 — Address Details</h3><p class="muted">Enter the customer's current full address. This address will appear in the application review and receipt.</p><div class="formgrid">${field('PIN Code','pin',true)}
+${field('House No. / Building / Street','house')}
 ${field('Village / Area','area',true)}
 <label class="field">State / Province <select id="state" required><option value="">Select state</option></select></label>
 <label class="field">District <select id="district" required><option value="">Select district</option></select></label>
 ${field('Post Office','postOffice',true)}
 ${field('Police Station','policeStation')}
-${field('PIN Code','pin',true)}
 <label class="field">Country<input id="country" value="${esc(draft.country||'India')}" required></label><label class="field span2">Full Address (you can type or edit it)<textarea id="fullAddress" required minlength="8" placeholder="Write the complete address here">${esc(draft.fullAddress||'')}
 </textarea></label></div>`:step===2?(panContact||voterMobile?`<h3>03 — Supporting Document (Optional)</h3><p class="muted">You may continue without uploading a document, or attach a supporting card image.</p><label class="field">Supporting Document<input type="file" accept="image/*,.pdf" id="correctionProof"></label>`:`<h3>03 — Upload Required Documents</h3>
 <div class="soumik-doc-guide"><strong>📄 ${window.soumikDocLang==='bn'?'ডকুমেন্ট আপলোডের নির্দেশনা':'Document Upload Instructions'}</strong><div class="soumik-doc-lang"><button type="button" class="${window.soumikDocLang==='bn'?'active':''}" onclick="soumikSetDocLang('bn')">বাংলা</button><button type="button" class="${window.soumikDocLang!=='bn'?'active':''}" onclick="soumikSetDocLang('en')">English</button></div><p>${window.soumikDocLang==='bn'?'আধার কার্ডের একটি পাতায় সম্পূর্ণ তথ্য থাকলে একবার আপলোড করুন। সামনে ও পেছনে আলাদা তথ্য থাকলে উভয় পাশ আপলোড করুন।':'If all Aadhaar details appear on one page, upload it once. If information is on separate front and back sides, upload both sides.'}</p></div>
