@@ -2722,11 +2722,11 @@ async function soumikLoadPublicReviews(offset=0){
  const el=document.getElementById('soumikPublicReviews');if(!el)return;
  const client=soumikReviewClient();
  if(!client){el.innerHTML='<p class="muted">Reviews are temporarily unavailable. Please check your connection.</p>';return;}
- const {data,error}=await client.from('website_reviews').select('reviewer,rating,review,created_at,owner_reply,reply_is_auto,reply_at').order('created_at',{ascending:false}).range(offset,offset+pageSize);
+ const {data,error}=await client.from('website_reviews').select('reviewer,rating,review,created_at,owner_reply,reply_is_auto,reply_at,owner_associated').order('created_at',{ascending:false}).range(offset,offset+pageSize);
  if(!el.isConnected)return;
  if(error){console.warn('Reviews:',error.message);el.innerHTML='<p class="muted">Customer feedback is currently unavailable. Please try again later.</p>';return;}
  const rows=(data||[]).slice(0,pageSize);
- el.innerHTML=rows.length?rows.map(r=>`<div class="review-card"><b>${esc(r.reviewer||'Customer')}</b> <span style="color:#d98a05">${'★'.repeat(Math.min(5,Math.max(1,Number(r.rating)||5)))}</span><p>${esc(r.review||'')}</p><small>${esc(new Date(r.created_at).toLocaleDateString())}</small>${r.owner_reply?'<div class="so100-review-reply"><b>SOUMIK ONLINE · '+(r.reply_is_auto?'Automatic reply':'Owner reply')+'</b><p>'+esc(r.owner_reply)+'</p></div>':''}</div>`).join(''):'<p class="muted">No reviews yet. Be the first to leave feedback.</p>';
+ el.innerHTML=rows.length?rows.map(r=>`<div class="review-card"><b>${esc(r.reviewer||'Customer')}</b> ${r.owner_associated?'<span class="so104-owner-label">Owner-associated review</span>':''} <span style="color:#d98a05">${'★'.repeat(Math.min(5,Math.max(1,Number(r.rating)||5)))}</span><p>${esc(r.review||'')}</p><small>${esc(new Date(r.created_at).toLocaleDateString())}</small>${r.owner_reply?'<div class="so100-review-reply"><b>SOUMIK ONLINE · '+(r.reply_is_auto?'Automatic reply':'Owner reply')+'</b><p>'+esc(r.owner_reply)+'</p></div>':''}</div>`).join(''):'<p class="muted">No reviews yet. Be the first to leave feedback.</p>';
  const nav=document.createElement('div');nav.className='toolbar'; 
  if(offset>0){const prev=document.createElement('button');prev.className='btn outline';prev.textContent='Previous reviews';prev.onclick=()=>soumikLoadPublicReviews(Math.max(0,offset-pageSize));nav.append(prev)}
  if((data||[]).length>pageSize){const next=document.createElement('button');next.className='btn outline';next.textContent='More reviews';next.onclick=()=>soumikLoadPublicReviews(offset+pageSize);nav.append(next)}
@@ -4992,7 +4992,6 @@ console.warn(err)}
 window.saveWebsiteReview=async function(e){
  e.preventDefault();const form=e.currentTarget,button=form.querySelector('[type="submit"]'),notice=document.getElementById('reviewThanks');
  const f=Object.fromEntries(new FormData(form));
- if(typeof admin!=='undefined'&&admin){notice.textContent='Owner cannot submit customer reviews.';return}
  button.disabled=true;
  try{
   await window.so100ReviewCall({action:'public_review',email:f.email,reviewer:f.reviewer,rating:Number(f.rating||f.stars),review:f.review});
@@ -8606,31 +8605,123 @@ new MutationObserver(late).observe(document.body,{childList:true,subtree:true});
 .so103-feedback-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .so103-feedback-links a{text-decoration:none}
 </style>
+<style id="so104-review-style">
+.so104-review-suggestions{display:grid;gap:6px;margin:9px 0 12px;grid-column:1/-1}
+.so104-review-suggestions label{display:grid;gap:6px;font-size:13px;font-weight:650}
+.so104-review-suggestions select{width:100%;min-width:0;font-size:14px}
+.so104-review-suggestions small{font-size:12px;line-height:1.45;color:#56647b}
+.so104-owner-label{display:inline-block;background:#fff1cf;color:#714b05;padding:3px 7px;border-radius:6px;font-size:11px;font-weight:600;margin:2px 4px}
+</style>
 <script id="so100-reviews">
 (()=>{
 'use strict';
 const W=window,D=document;
 const labels={
- en:{email:'Email address',place:'Enter your email',note:'Your email stays private. One review per email.'},
- bn:{email:'ইমেইল আইডি',place:'আপনার ইমেইল লিখুন',note:'ইমেইল গোপন থাকবে। একই ইমেইলে একবার রিভিউ।'},
- hi:{email:'ईमेल पता',place:'अपना ईमेल दर्ज करें',note:'आपका ईमेल निजी रहेगा। एक ईमेल से एक समीक्षा।'}
+ en:{email:'Email address',place:'Enter your email',note:'Your email stays private and is not verified. One review per email.'},
+ bn:{email:'ইমেইল আইডি',place:'আপনার ইমেইল লিখুন',note:'ইমেইল গোপন থাকবে ও যাচাই করা হবে না। একই ইমেইলে একবার রিভিউ।'},
+ hi:{email:'ईमेल पता',place:'अपना ईमेल दर्ज करें',note:'आपका ईमेल निजी रहेगा और सत्यापित नहीं होगा। एक ईमेल से एक समीक्षा।'}
 };
-const isOwner=()=>typeof admin!=='undefined'&&admin===true;
 W.so100ReviewCall=async body=>{
  const client=soumikReviewClient();if(!client)throw Error('Review service connection unavailable.');
  const {data,error}=await client.functions.invoke('website-review',{body});
  if(error||data?.success!==true){let msg=data?.error||'Review service unavailable. Try again.';try{msg=(await error?.context?.clone?.().json())?.error||msg}catch(_){}throw Error(msg)}
  return data;
 };
+const suggestions={
+ en:{
+  5:["I had an excellent experience.",
+     "I am very satisfied with the overall service.",
+     "Everything went smoothly in my experience.",
+     "The website was easy to use, and I was happy with the experience.",
+     "I appreciated the service and would recommend it based on my experience."],
+  4:["Overall, I had a good experience.",
+     "The service was helpful, with a little room for improvement.",
+     "I was satisfied with the experience, although a few things could be better.",
+     "The website worked well for me overall.",
+     "My experience was mostly positive."],
+  3:["My experience was average.",
+     "Some parts worked well, but others could be improved.",
+     "The service was okay in my experience.",
+     "I had a mixed experience and would like to see improvements.",
+     "The overall experience was acceptable, but there is room for improvement."],
+  2:["My experience was not as good as I expected.",
+     "Some parts of the process were difficult for me.",
+     "I think the service needs improvement.",
+     "I was not fully satisfied with my experience.",
+     "I hope the website and service become easier to use."],
+  1:["I was disappointed with my experience.",
+     "The overall service did not meet my expectations.",
+     "I had a difficult experience and hope the issues are addressed.",
+     "I was not satisfied with the service.",
+     "In my experience, significant improvements are needed."]
+ },
+ bn:{
+  5:["আমার অভিজ্ঞতা খুবই ভালো ছিল।",
+     "সামগ্রিক পরিষেবায় আমি খুব সন্তুষ্ট।",
+     "আমার অভিজ্ঞতায় পুরো প্রক্রিয়াটি সুন্দরভাবে হয়েছে।",
+     "ওয়েবসাইট ব্যবহার করতে সুবিধা হয়েছে, আমার ভালো লেগেছে।",
+     "আমার অভিজ্ঞতার ভিত্তিতে পরিষেবাটি অন্যদের সুপারিশ করব।"],
+  4:["সামগ্রিক অভিজ্ঞতা ভালো ছিল।",
+     "পরিষেবাটি সহায়ক ছিল, তবে আরও একটু উন্নতি করা যেতে পারে।",
+     "আমি সন্তুষ্ট, যদিও কয়েকটি বিষয় আরও ভালো হতে পারে।",
+     "আমার অভিজ্ঞতায় ওয়েবসাইটটি ভালো কাজ করেছে।",
+     "আমার অভিজ্ঞতা মোটের ওপর ইতিবাচক।"],
+  3:["আমার অভিজ্ঞতা মোটামুটি ছিল।",
+     "কিছু বিষয় ভালো ছিল, কিছু বিষয়ে উন্নতি দরকার।",
+     "আমার কাছে পরিষেবাটি মোটামুটি লেগেছে।",
+     "আমার মিশ্র অভিজ্ঞতা হয়েছে, আরও উন্নতি আশা করি।",
+     "সামগ্রিক অভিজ্ঞতা গ্রহণযোগ্য, তবে উন্নতির সুযোগ রয়েছে।"],
+  2:["আমার অভিজ্ঞতা প্রত্যাশার মতো ভালো ছিল না।",
+     "প্রক্রিয়ার কিছু অংশ আমার কাছে কঠিন লেগেছে।",
+     "পরিষেবায় আরও উন্নতির প্রয়োজন বলে মনে করি।",
+     "আমার অভিজ্ঞতায় আমি পুরোপুরি সন্তুষ্ট নই।",
+     "ওয়েবসাইট ও পরিষেবা আরও সহজ হোক, এটাই চাই।"],
+  1:["আমার অভিজ্ঞতায় আমি হতাশ।",
+     "সামগ্রিক পরিষেবা আমার প্রত্যাশা পূরণ করেনি।",
+     "আমার অসুবিধা হয়েছে, আশা করি সমস্যাগুলো সমাধান করা হবে।",
+     "পরিষেবায় আমি সন্তুষ্ট নই।",
+     "আমার অভিজ্ঞতার ভিত্তিতে উল্লেখযোগ্য উন্নতি দরকার।"]
+ },
+ hi:{
+  5:["मेरा अनुभव बहुत अच्छा रहा।","कुल मिलाकर सेवा से मैं बहुत संतुष्ट हूँ।","मेरे अनुभव में प्रक्रिया सुचारू रही।","वेबसाइट का उपयोग आसान लगा और अनुभव अच्छा रहा।","अपने अनुभव के आधार पर मैं इसकी सिफारिश करूँगा।"],
+  4:["कुल मिलाकर मेरा अनुभव अच्छा रहा।","सेवा उपयोगी थी, कुछ सुधार की गुंजाइश है।","मैं संतुष्ट हूँ, हालाँकि कुछ चीजें बेहतर हो सकती हैं।","मेरे अनुभव में वेबसाइट अच्छी रही।","मेरा अनुभव अधिकांशतः सकारात्मक रहा।"],
+  3:["मेरा अनुभव औसत रहा।","कुछ बातें अच्छी थीं, कुछ में सुधार चाहिए।","सेवा मेरे अनुभव में ठीक रही।","मेरा अनुभव मिला-जुला रहा।","कुल मिलाकर अनुभव ठीक था, पर सुधार की गुंजाइश है।"],
+  2:["मेरा अनुभव उम्मीद से कम अच्छा रहा।","प्रक्रिया के कुछ हिस्से मुझे कठिन लगे।","मुझे लगता है सेवा में सुधार चाहिए।","मैं पूरी तरह संतुष्ट नहीं हूँ।","आशा है वेबसाइट और सेवा और आसान हो जाएँगी।"],
+  1:["मैं अपने अनुभव से निराश हूँ।","सेवा मेरी अपेक्षाओं पर खरी नहीं उतरी।","मुझे परेशानी हुई, आशा है समस्याएँ दूर होंगी।","मैं सेवा से संतुष्ट नहीं हूँ।","मेरे अनुभव में काफी सुधार की आवश्यकता है।"]
+ }
+};
+const suggestionLabels={
+ en:{title:'Review suggestions (optional)',choose:'Choose a suggestion or write your own',note:'Choose a sentence only if it reflects your actual experience. You can edit it before submitting.'},
+ bn:{title:'রিভিউ সাজেশন (ঐচ্ছিক)',choose:'সাজেশন বেছে নিন বা নিজে লিখুন',note:'শুধু নিজের বাস্তব অভিজ্ঞতার সঙ্গে মিললে বেছে নিন। পাঠানোর আগে পরিবর্তন করতে পারবেন।'},
+ hi:{title:'समीक्षा सुझाव (वैकल्पिक)',choose:'सुझाव चुनें या स्वयं लिखें',note:'केवल वही वाक्य चुनें जो आपके वास्तविक अनुभव से मेल खाता हो। भेजने से पहले बदल सकते हैं।'}
+};
+W.so104ReviewSuggestions=(language,rating)=>(suggestions[language]||suggestions.en)[Number(rating)]||[];
+function addSuggestions(form,language){
+ const rating=form.querySelector('[name="rating"],[name="stars"]'),review=form.querySelector('[name="review"]');if(!rating||!review)return;
+ const l=suggestionLabels[language]||suggestionLabels.en;
+ const box=D.createElement('div');box.className='so104-review-suggestions';
+ const label=D.createElement('label');label.textContent=l.title;
+ const select=D.createElement('select');select.setAttribute('aria-label',l.title);label.append(select);
+ const tip=D.createElement('small');tip.textContent=l.note;box.append(label,tip);
+ const wrap=review.closest('.so48-field');if(wrap)review.before(box);else{const owner=review.closest('label');if(owner)owner.before(box);else review.before(box)}
+ function render(){
+  const first=D.createElement('option');first.value='';first.textContent=l.choose;select.replaceChildren(first);
+  for(const text of W.so104ReviewSuggestions(language,rating.value)){const o=D.createElement('option');o.value=text;o.textContent=text;select.append(o)}
+  select.value='';
+ }
+ rating.addEventListener('change',render);form.addEventListener('reset',()=>queueMicrotask(render));render();
+ select.addEventListener('change',()=>{if(!select.value)return;review.value=select.value;review.dispatchEvent(new Event('input',{bubbles:true}));review.focus()});
+}
+
 function mountReview(){
  for(const form of D.querySelectorAll('form[onsubmit="saveWebsiteReview(event)"]')){
   if(form.dataset.so100)continue;form.dataset.so100='1';
-  if(isOwner()){const p=D.createElement('p');p.textContent='Owner accounts can reply to reviews in Review Management, but cannot submit a public review.';form.replaceWith(p);continue}
-  const l=labels[D.getElementById('lang')?.value]||labels.en;
+  const language=D.getElementById('lang')?.value||'en',l=labels[language]||labels.en;
   const name=form.querySelector('[name="reviewer"]'),wrap=name?.closest('.so48-field')||name?.closest('label');
   const field=D.createElement('label');field.className='field so103-email-field span2';
   field.innerHTML=l.email+'<input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="'+l.place+'">';
   if(wrap)wrap.after(field);else form.prepend(field);
+  addSuggestions(form,language);
   const note=D.createElement('p');note.className='so103-private-note';note.textContent=l.note;
   const submit=form.querySelector('[type="submit"]');if(submit)submit.parentElement===form?submit.before(note):submit.parentElement.before(note);else form.append(note);
  }
@@ -11784,7 +11875,7 @@ if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once
      const rating=Number(r.rating);
      const stars=Number.isInteger(rating)&&rating>=1&&rating<=5?'★'.repeat(rating)+'☆'.repeat(5-rating):'Rating unavailable';
      const date=new Date(r.created_at);
-     card.append(status,name,node('p',stars),node('p',String(r.review||'')),node('small',Number.isFinite(date.getTime())?date.toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}):'—'));
+     card.append(status,name);if(r.owner_associated)card.append(node('span','Owner-associated review','so104-owner-label'));card.append(node('p',stars),node('p',String(r.review||'')),node('small',Number.isFinite(date.getTime())?date.toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}):'—'));
      const actions=node('div','','so96-refund-actions');
      const action=btn(r.is_published?'Hide review':'Publish review',async()=>{
       if(action.disabled)return;action.disabled=true;action.textContent='Please wait…';
