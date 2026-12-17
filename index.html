@@ -2370,7 +2370,7 @@ ${voter&&!voterMobile?field("Mother's Name",'motherName'):''}
 ${panContact||voterMobile?'':field('Date of Birth','dob',true,'date')}
 ${panContact||voterMobile?'':`<label class="field">Gender<select id="gender"><option>Male</option><option>Female</option><option>Other</option></select></label>`}
 ${field('Aadhaar Number','aadhaarNumber',true)}
-${panContact?`<label class="field">PAN Card Number<input id="oldPan" type="text" required maxlength="10" minlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Enter PAN number" value="${esc(draft.oldPan||'')}" oninput="formatPanInput(this)"><small class="muted">PAN: five letters, four numbers, one letter (10 characters)</small></label>`:service==='pancorrection'?field('Existing PAN Number (if available)','oldPan'):''}
+${panContact?`<label class="field">PAN Card Number<input id="oldPan" type="text" required maxlength="10" minlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Enter PAN number" value="${esc(draft.oldPan||'')}" oninput="formatPanInput(this)"></label>`:service==='pancorrection'?field('Existing PAN Number (if available)','oldPan'):''}
 ${panContact?field('Old Mobile Number (Optional)','oldMobile',false,'tel'):''}
 ${voterMobile?field('Existing EPIC / Voter Card Number','epicNumber',true):''}
 ${field(panContact||voterMobile?'New Mobile Number to Link':'Mobile Number','mobile',true,'tel')}
@@ -2551,6 +2551,7 @@ async function soumikRelationFile(input,key){
 }
 async function nextStep(){
 if(window.soumikImageEditing){alert('Please save or cancel the photo editor first.');return;}
+if(step===1&&window.so100AddressCheck&&!(await window.so100AddressCheck()))return;
 if(step<2&&!capture())return;
 if(step===0&&window.so63AllowNext&&!(await window.so63AllowNext()))return;
 if(step===2){ if(document.getElementById('relationType')){const relation=document.getElementById('relationType').value;draft.relationType=relation;if(!relation){alert('Please select a relation, or Not Applicable.');document.getElementById('relationType').focus();return;}if(relation!=='Not Applicable'&&!((draft.relationVoter||document.getElementById('relationVoter')?.files?.length)&&(draft.relationSlip||document.getElementById('relationSlip')?.files?.length))){alert('Please upload both Relation Voter Card and Relation Voter Slip.');return;}} if(document.getElementById('addressProof')&&!document.getElementById('addressProofType')?.value){alert('Please select the Address Proof document type.');document.getElementById('addressProofType')?.focus();return;} if(document.getElementById('dobProof')&&!document.getElementById('dobProofType')?.value){alert('Please select the Date of Birth Proof document type.');document.getElementById('dobProofType')?.focus();return;} const requiredFiles=(service==='pancontact'||service==='votermobile')?[]:service.startsWith('pan')?['photo','signature','aadhaar','dobProof',...(service==='pancorrection'?['oldPanProof']:[])]:service.startsWith('voter')?['photo','aadhaar','addressProof','dobProof',...(service==='votercorrection'?['correctionProof']:[])]:['aadhaar'];
@@ -2716,14 +2717,20 @@ function soumikReviewClient(){
  if(typeof window.soumikSupabaseReady==='function')window.soumikSupabaseReady();
  return window.soumikSupabase||null;
 }
-async function soumikLoadPublicReviews(){
+async function soumikLoadPublicReviews(offset=0){
+ offset=Number.isInteger(offset)&&offset>=0?offset:0; const pageSize=30;
  const el=document.getElementById('soumikPublicReviews');if(!el)return;
  const client=soumikReviewClient();
  if(!client){el.innerHTML='<p class="muted">Reviews are temporarily unavailable. Please check your connection.</p>';return;}
- const {data,error}=await client.from('website_reviews').select('reviewer,rating,review,created_at').order('created_at',{ascending:false}).limit(50);
+ const {data,error}=await client.from('website_reviews').select('reviewer,rating,review,created_at,owner_reply,reply_is_auto,reply_at').order('created_at',{ascending:false}).range(offset,offset+pageSize);
  if(!el.isConnected)return;
  if(error){console.warn('Reviews:',error.message);el.innerHTML='<p class="muted">Customer feedback is currently unavailable. Please try again later.</p>';return;}
- el.innerHTML=(data&&data.length)?data.map(r=>`<div class="review-card"><b>${esc(r.reviewer||'Customer')}</b> <span style="color:#d98a05">${'★'.repeat(Math.min(5,Math.max(1,Number(r.rating)||5)))}</span><p>${esc(r.review||'')}</p><small>${esc(new Date(r.created_at).toLocaleDateString())}</small></div>`).join(''):'<p class="muted">No reviews yet. Be the first to leave feedback.</p>';
+ const rows=(data||[]).slice(0,pageSize);
+ el.innerHTML=rows.length?rows.map(r=>`<div class="review-card"><b>${esc(r.reviewer||'Customer')}</b> <span style="color:#d98a05">${'★'.repeat(Math.min(5,Math.max(1,Number(r.rating)||5)))}</span><p>${esc(r.review||'')}</p><small>${esc(new Date(r.created_at).toLocaleDateString())}</small>${r.owner_reply?'<div class="so100-review-reply"><b>SOUMIK ONLINE · '+(r.reply_is_auto?'Automatic reply':'Owner reply')+'</b><p>'+esc(r.owner_reply)+'</p></div>':''}</div>`).join(''):'<p class="muted">No reviews yet. Be the first to leave feedback.</p>';
+ const nav=document.createElement('div');nav.className='toolbar'; 
+ if(offset>0){const prev=document.createElement('button');prev.className='btn outline';prev.textContent='Previous reviews';prev.onclick=()=>soumikLoadPublicReviews(Math.max(0,offset-pageSize));nav.append(prev)}
+ if((data||[]).length>pageSize){const next=document.createElement('button');next.className='btn outline';next.textContent='More reviews';next.onclick=()=>soumikLoadPublicReviews(offset+pageSize);nav.append(next)}
+ if(nav.childNodes.length)el.append(nav);
 }
 let ownerMode='login';
 const SOUMIK_OWNER_EMAIL='tutotisonlines@gmail.com';
@@ -4983,20 +4990,15 @@ console.warn(err)}
 ;
 
 window.saveWebsiteReview=async function(e){
- e.preventDefault();const form=e.currentTarget;const button=form.querySelector('[type="submit"]');
- const notice=document.getElementById('reviewThanks');const f=Object.fromEntries(new FormData(form));
- const reviewer=String(f.reviewer||'').trim(),review=String(f.review||'').trim(),rating=Number(f.rating);
- if(!reviewer||reviewer.length>60||review.length<5||review.length>1000||!Number.isInteger(rating)||rating<1||rating>5){if(notice)notice.textContent='Please enter a valid name, rating and review.';return;}
- const client=soumikReviewClient();if(!client){if(notice)notice.textContent='Cannot connect to the review database. Try again later.';return;}
- if(button)button.disabled=true;
+ e.preventDefault();const form=e.currentTarget,button=form.querySelector('[type="submit"]'),notice=document.getElementById('reviewThanks');
+ const f=Object.fromEntries(new FormData(form));
+ if(typeof admin!=='undefined'&&admin){notice.textContent='Owner cannot submit customer reviews.';return}
+ button.disabled=true;
  try{
-  const {error}=await client.from('website_reviews').insert({reviewer,rating,review});
-  if(error)throw error;
-  if(notice)notice.textContent='Thank you! Your review has been submitted. It will be visible to everyone after Owner approval.';
-  form.reset();await soumikLoadPublicReviews();
-  if(location.hash==='#reviews'){setTimeout(()=>{document.querySelector('#reviewThanks')?.scrollIntoView({behavior:'smooth',block:'center'});},100);}
- }catch(err){console.warn('Review submission:',err);if(notice)notice.textContent='Review could not be submitted. Please check your details and try again later.';}
- finally{if(button)button.disabled=false;}
+  await window.so100ReviewCall({action:'submit',tracking_id:f.tracking_id,email:f.email,code:f.code,reviewer:f.reviewer,rating:Number(f.rating||f.stars),review:f.review});
+  notice.textContent='Thank you! Your review and automatic reply are now published.';form.reset();await soumikLoadPublicReviews();
+ }catch(err){notice.textContent=err.message||'Review could not be submitted.'}
+ finally{button.disabled=false}
 };
 
 window.showSupportAdmin=function(){
@@ -5209,7 +5211,7 @@ document.addEventListener('click', function(event) {
  async function init(){
   const st=get('state'),dt=get('district'),co=get('country'),pin=get('pin'),po=get('postOffice');if(!st||!dt||!co)return;
   if(st.dataset.addressReady)return;st.dataset.addressReady='1';
-  const initialState=(window.draft&&draft.state)||'',initialDistrict=(window.draft&&draft.district)||'';
+  const initialState=(typeof draft!=='undefined'&&draft.state)||'',initialDistrict=(typeof draft!=='undefined'&&draft.district)||'';
   const india=()=>co.value.trim().toLowerCase()==='india';
   function applyState(){const districts=IN_STATES[st.value]||[];fill(dt,districts,'Select district',initialDistrict);if(!districts.length){option(dt,'Other / Not listed');dt.value='Other / Not listed'}dt.dispatchEvent(new Event('input',{bubbles:true}))}
   async function loadStates(){
@@ -5238,32 +5240,8 @@ document.addEventListener('click', function(event) {
   });
   co.addEventListener('change',loadStates);
   co.addEventListener('blur',loadStates);
-  if(pin&&po){
-   const lookup=async()=>{
-    const val=pin.value.replace(/\D/g,'');
-    if(!india()||val.length!==6)return;
-    try{
-     const r=await fetchJSON('https://api.postalpincode.in/pincode/'+encodeURIComponent(val));
-     const offices=r?.[0]?.PostOffice||[];
-     if(!offices.length)return;
-     if(!pin.isConnected||pin.value.replace(/\D/g,'')!==val)return;
-     const candidates=offices;
-     let list=get('soumikPostOfficeSuggestions');
-     if(!list){list=document.createElement('datalist');list.id='soumikPostOfficeSuggestions';document.body.appendChild(list)}
-     list.replaceChildren();candidates.forEach(o=>option(list,o.Name));
-     po.setAttribute('list',list.id);
-     const area=get('area');if(area&&area.tagName==='INPUT'){let suggestions=get('so94AreaSuggestions');if(!suggestions){suggestions=document.createElement('datalist');suggestions.id='so94AreaSuggestions';document.body.append(suggestions)}suggestions.replaceChildren();[...new Set(candidates.map(o=>o.Name).filter(Boolean))].forEach(n=>option(suggestions,n));area.setAttribute('list',suggestions.id);area.placeholder='Type area or choose postal locality';}
-     if(!po.value.trim()&&candidates.length===1){po.value=candidates[0].Name;po.dispatchEvent(new Event('input',{bubbles:true}))}
-     const official=candidates[0];
-     if(!st.value&&IN_STATES[official.State]){st.value=official.State;st.dispatchEvent(new Event('change'))}
-     if(!dt.value&&[...dt.options].some(o=>o.value===official.District)){dt.value=official.District;dt.dispatchEvent(new Event('input',{bubbles:true}))}
-     po.placeholder=candidates.length+' matching post office(s) — type or select';
-    }catch(e){po.placeholder='Type post office name (offline)'}
-   };
-   pin.addEventListener('input',()=>{clearTimeout(pinTimer);pinTimer=setTimeout(lookup,400)});
-   dt.addEventListener('change',()=>{if(pin.value.length===6)lookup()});
-  }
   await loadStates();
+  if(pin&&po)window.so100BindAddress?.({pin,po,area:get('area'),ps:get('policeStation'),st,dt,co});
  }
  const observer=new MutationObserver(()=>{const el=get('state');if(el&&!el.dataset.addressReady)init()});
  observer.observe(document.body,{childList:true,subtree:true});init();
@@ -8433,43 +8411,49 @@ async function imageCopy(file,max,allowed){
  const mime=head([137,80,78,71,13,10,26,10])?'image/png':head([255,216,255])?'image/jpeg':head([82,73,70,70])&&String.fromCharCode(...bytes.slice(8,12))==='WEBP'?'image/webp':'';
  if(!allowed.includes(mime))throw Error('Unsupported image. Choose '+allowed.map(x=>x.split('/')[1]).join(' / ')+' screenshot.');
  const chunks=[];for(let i=0;i<bytes.length;i+=32768)chunks.push(String.fromCharCode(...bytes.subarray(i,i+32768)));
- return {blob:new Blob([bytes],{type:mime}),dataUrl:'data:'+mime+';base64,'+btoa(chunks.join(''))};
+ const blob=new Blob([bytes],{type:mime});
+ if(typeof W.Image==='function'&&W.URL?.createObjectURL){const url=W.URL.createObjectURL(blob);try{await new Promise((resolve,reject)=>{const im=new W.Image();const t=setTimeout(()=>reject(Error('Image could not be opened. Choose the original screenshot.')),10000);im.onload=()=>{clearTimeout(t);im.naturalWidth>0&&im.naturalHeight>0?resolve():reject(Error('Invalid image'))};im.onerror=()=>{clearTimeout(t);reject(Error('Invalid or damaged image. Choose the original screenshot.'))};im.src=url})}finally{W.URL.revokeObjectURL(url)}}
+ return {blob,dataUrl:'data:'+mime+';base64,'+btoa(chunks.join(''))};
 }
 W.so99BindEvidence=(file,utr,msg,options={})=>{
  const max=options.max||MAX_REFUND,allowed=options.allowed||['image/jpeg','image/png'];
  const state={image:null,busy:false,reference:'',generation:0};
- const set=(t,bad=false)=>{msg.textContent=t;msg.hidden=!t;msg.style.color=bad?'#b42318':'';msg.setAttribute('role','status')};
- const reset=()=>{state.generation++;state.image=null;state.busy=false;state.reference='';file.value='';utr.readOnly=false;utr.value='';set('No screenshot selected. You may manually enter your bank reference.')};
+ const set=(t,kind='info')=>{msg.textContent=t;msg.hidden=!t;msg.style.color=kind==='error'?'#b42318':kind==='warn'?'#805500':kind==='ok'?'#08744d':'';msg.setAttribute('role','status')};
+ const reset=()=>{state.generation++;state.image=null;state.busy=false;state.reference='';file.value='';utr.readOnly=false;utr.value='';set('You may enter your bank reference manually.')};
  file.accept=allowed.join(',');
  file.addEventListener('change',async()=>{
   const f=file.files?.[0],g=++state.generation;state.image=null;state.reference='';utr.value='';
   if(!f){reset();return}
-  state.busy=true;utr.readOnly=true;set('Reading the screenshot and looking for its bank reference. Please wait…');
+  state.busy=true;utr.readOnly=true;set('Reading screenshot…');
   try{
    const img=await imageCopy(f,max,allowed);if(g!==state.generation)return;
-   const ref=await recognize(img.blob);if(g!==state.generation)return;
-   if(!ref)throw Error('No single labelled bank reference could be read. Select a clearer screenshot or remove it and enter the reference manually.');
-   state.image=img.dataUrl;state.reference=ref;utr.value=ref;set('Reference detected: '+ref+'. Compare it with the bank reference shown in your actual transaction.');
-  }catch(e){if(g===state.generation)set(e.message||'Screenshot reading failed.',true)}
+   state.image=img.dataUrl;
+   // A valid file must survive an OCR failure. No reference is ever invented.
+   set('Screenshot selected. Detecting bank reference…','ok');
+   let ref='';try{ref=await recognize(img.blob)}catch(_){}
+   if(g!==state.generation)return;
+   if(ref){state.reference=ref;utr.value=ref;utr.readOnly=true;set('Bank reference detected. The Owner will verify the actual transaction.','ok')}
+   else{utr.readOnly=false;set(options.allowImageOnly?'Screenshot ready. Reference not detected; enter it if available, or submit the screenshot for Owner verification.':'Screenshot ready. Reference not detected; enter the actual bank reference manually.','warn')}
+  }catch(e){if(g===state.generation){utr.readOnly=false;set(e.message||'Invalid screenshot. Choose a valid image.','error')}}
   finally{if(g===state.generation)state.busy=false}
  });
  return {reset,read(){
   if(state.busy)throw Error('Wait for the screenshot check to finish.');
-  if(file.files?.length&&(!state.image||!state.reference))throw Error('Choose a clearer screenshot, or remove it to enter the bank reference manually.');
-  const reference=state.image?state.reference:utr.value.trim().toUpperCase();
-  if(!/^[A-Z0-9]{6,40}$/.test(reference))throw Error('Enter a valid bank UTR / RRN.');
+  if(file.files?.length&&!state.image)throw Error('Choose a valid screenshot or remove it.');
+  const reference=state.reference||utr.value.trim().toUpperCase();
+  if(reference&&!/^[A-Z0-9]{6,40}$/.test(reference))throw Error('Enter a valid bank UTR / RRN.');
+  if(!reference&&!(options.allowImageOnly&&state.image))throw Error('Enter your bank UTR / RRN.');
   return {reference,image:state.image};
  }};
 };
-})();
-</script>
+})();</script>
 
 <script id="manual-payment-ui">
 (()=>{const db=()=>{window.soumikSupabaseReady?.();return window.soumikSupabase};
 async function call(action,id,extra={}){const {data,error}=await db().functions.invoke('payment-request',{body:{action,tracking_id:id,checkout_token:window.so75CheckoutTokens?.get(id),...extra}});if(error||data?.error){let message=data?.error||error?.message||'Request failed';try{const detail=await error?.context?.clone().json();message=detail?.error||message}catch(_){}throw Error(message)}return data;}
 const el=(tag,text)=>{const x=document.createElement(tag);if(text)x.textContent=text;return x};
 window.soManualOpen=async id=>{try{const d=await call('open',id);const root=document.getElementById('app');const panel=el('main');panel.className='soumik-checkout manual-pay-card';panel.append(el('h2','UPI / Bank Transfer'),el('p','Tracking ID: '+id),el('p','Status: '+d.status));if(d.status!=='OPEN'){const back=el('button','Home');back.onclick=()=>go('home');panel.append(back);root.replaceChildren(panel);return;}
-const amount=(d.amount_paise/100).toFixed(2);panel.append(el('h3','Total payable · ₹'+amount));const bank=el('section');bank.className='manual-bank';if(!d.bank?.upi)throw Error('Bank settings unavailable');const b=d.bank;bank.append(el('h3','Bank details'),el('p',b.holder+' | '+b.name),el('p','Account: '+b.account+' | IFSC: '+b.ifsc),el('p','UPI: '+b.upi)); const uri='upi://pay?pa='+encodeURIComponent(b.upi)+'&pn='+encodeURIComponent(b.holder)+'&am='+amount+'&cu=INR';const q=window.soumikReceiptQR(uri),n=q.getModuleCount(),c=el('canvas');c.width=c.height=(n+8)*6;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='#000';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))ctx.fillRect((x+4)*6,(y+4)*6,6,6);c.className='manual-qr';panel.append(c);const link=el('a','Open UPI app');link.href=uri;link.className='btn green';panel.append(link,bank,el('p','After paying, upload a screenshot or enter your UTR. টাকা পাঠানোর পর স্ক্রিনশট অথবা UTR নম্বর দিন।'));const utr=el('input');utr.placeholder='Transaction ID / UTR';const proof=el('input');proof.type='file';proof.accept='image/png,image/jpeg,image/webp';const submit=el('button','Submit payment proof');submit.className='btn';const msg=el('p'),ocrMsg=el('p'),removeProof=el('button','Remove screenshot / enter UTR manually');removeProof.type='button';removeProof.className='btn outline';utr.maxLength=40;utr.autocomplete='off';const evidence=window.so99BindEvidence(proof,utr,ocrMsg,{max:5242880,allowed:['image/png','image/jpeg','image/webp']});removeProof.onclick=()=>evidence.reset();panel.append(el('label','Bank UTR / UPI Reference'),utr,el('label','Payment screenshot (optional if UTR supplied)'),proof,removeProof,ocrMsg,submit,msg);submit.onclick=async()=>{submit.disabled=true;try{const {reference,image}=evidence.read();const saved=await call('submit',id,{utr:reference,proof:image});panel.replaceChildren(el('h2','✓ Payment Details Submitted Successfully'),el('p','Tracking ID: '+id),el('p','Amount: ₹'+amount),el('p','Bank verification pending. Do not pay again.'));const dl=el('button','Download acknowledgement PDF');dl.className='btn';dl.onclick=()=>window.soManualAck(id,saved.amount_paise,reference);const home=el('button','Return Home');home.className='btn outline';home.onclick=()=>go('home');panel.append(dl,home);try{await window.soManualAck(id,saved.amount_paise,reference)}catch(e){panel.append(el('p','PDF unavailable: '+e.message))}}catch(e){msg.textContent=e.message;submit.disabled=false}};root.replaceChildren(panel);window.scrollTo(0,0)}catch(e){alert(e.message)}};
+const amount=(d.amount_paise/100).toFixed(2);panel.append(el('h3','Total payable · ₹'+amount));const bank=el('section');bank.className='manual-bank';if(!d.bank?.upi)throw Error('Bank settings unavailable');const b=d.bank;bank.append(el('h3','Bank details'),el('p',b.holder+' | '+b.name),el('p','Account: '+b.account+' | IFSC: '+b.ifsc),el('p','UPI: '+b.upi)); const uri='upi://pay?pa='+encodeURIComponent(b.upi)+'&pn='+encodeURIComponent(b.holder)+'&am='+amount+'&cu=INR';const q=window.soumikReceiptQR(uri),n=q.getModuleCount(),c=el('canvas');c.width=c.height=(n+8)*6;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='#000';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))ctx.fillRect((x+4)*6,(y+4)*6,6,6);c.className='manual-qr';panel.append(c);const link=el('a','Open UPI app');link.href=uri;link.className='btn green';panel.append(link,bank,el('p','After paying, upload a screenshot or enter your UTR. টাকা পাঠানোর পর স্ক্রিনশট অথবা UTR নম্বর দিন।'));const utr=el('input');utr.placeholder='Transaction ID / UTR';const proof=el('input');proof.type='file';proof.accept='image/png,image/jpeg,image/webp';const submit=el('button','Submit payment proof');submit.className='btn';const msg=el('p'),ocrMsg=el('p'),removeProof=el('button','Remove screenshot / enter UTR manually');removeProof.type='button';removeProof.className='btn outline';utr.maxLength=40;utr.autocomplete='off';const evidence=window.so99BindEvidence(proof,utr,ocrMsg,{allowImageOnly:true,max:5242880,allowed:['image/png','image/jpeg','image/webp']});removeProof.onclick=()=>evidence.reset();panel.append(el('label','Bank UTR / UPI Reference'),utr,el('label','Payment screenshot (optional if UTR supplied)'),proof,removeProof,ocrMsg,submit,msg);submit.onclick=async()=>{submit.disabled=true;try{const {reference,image}=evidence.read();const saved=await call('submit',id,{utr:reference,proof:image});panel.replaceChildren(el('h2','✓ Payment Details Submitted Successfully'),el('p','Tracking ID: '+id),el('p','Amount: ₹'+amount),el('p','Bank verification pending. Do not pay again.'));const dl=el('button','Download acknowledgement PDF');dl.className='btn';dl.onclick=()=>window.soManualAck(id,saved.amount_paise,reference);const home=el('button','Return Home');home.className='btn outline';home.onclick=()=>go('home');panel.append(dl,home);try{await window.soManualAck(id,saved.amount_paise,reference)}catch(e){panel.append(el('p','PDF unavailable: '+e.message))}}catch(e){msg.textContent=e.message;submit.disabled=false}};root.replaceChildren(panel);window.scrollTo(0,0)}catch(e){alert(e.message)}};
 window.soManualOwner=async()=>{try{const d=await call('list','');const dialog=el('dialog');dialog.style.cssText='width:min(95vw,800px);max-height:85vh;overflow:auto';const close=el('button','Close');close.onclick=()=>{dialog.close();dialog.remove()};dialog.append(el('h2','UPI payment requests'),close);for(const r of d.requests){const row=el('section');row.style.cssText='padding:12px;border-bottom:1px solid #ccc';row.append(el('p',r.tracking_id+' | ₹'+(r.amount_paise/100).toFixed(2)+' | '+r.status+(r.refund_status?' | Refund: '+r.refund_status.replace(/_/g,' '):'')+' | UTR: '+(r.utr||'—')));for(const a of [...(r.proof_path&&r.status!=='RETRY_ENABLED'?['proof']:[]),...(r.status==='PENDING'?['confirm','reject']:r.status==='CONFIRMED'?['refundPanel']:['OPEN','REJECTED','REFUNDED'].includes(r.status)?['retry']:[])]){const b=el('button',({confirm:'Confirm Payment',reject:'Reject Payment',refundPanel:r.refund_status?'View Refund':'Refund Management',retry:'Enable Retry',proof:'View Screenshot'})[a]);b.className='btn mini '+(a==='confirm'?'green':a==='reject'?'red':'outline');b.onclick=async()=>{try{if(a==='proof'){const v=await call(a,r.tracking_id);window.open(v.url,'_blank','noopener');return}if(a==='refundPanel'){if(typeof window.so96OpenOwnerRefund!=='function')throw Error('Refund Management unavailable. Reload the updated website.');dialog.close();dialog.remove();await window.so96OpenOwnerRefund(r.tracking_id);return}if(!await window.soManualDecision(a,r))return;await call(a,r.tracking_id);dialog.close();dialog.remove();await window.soumikLoadData?.();go('admin');window.soManualOwner()}catch(e){alert(e.message)}};row.append(b)}dialog.append(row)}document.body.append(dialog);dialog.showModal()}catch(e){alert(e.message)}};
 window.so99PaymentProofHistory=async()=>{
  if(typeof admin==='undefined'||!admin)return;
@@ -8506,7 +8490,118 @@ function mountManualOwner(){
 new MutationObserver(mountManualOwner).observe(document.body,{childList:true,subtree:true});mountManualOwner();
 })();</script><script id="so81-bank-settings">
 
-</script></body>
+</script><style>
+.so95-id-hint[hidden],.so100-address-hint[hidden]{display:none!important}
+.so100-address-hint{display:block;font-size:12px;margin-top:5px}
+.so100-address-hint[data-kind="error"]{color:#b42318}.so100-address-hint[data-kind="warn"]{color:#805500}.so100-address-hint[data-kind="ok"]{color:#08744d}
+.so100-review-reply{border-left:3px solid #0876cb;background:#eef6ff;color:#173657;padding:10px 14px;margin-top:12px;border-radius:8px;overflow-wrap:anywhere}
+.so100-review-verify{display:grid;gap:10px;margin:12px 0 18px;padding:12px;background:#eff6ff;border:1px solid #d3e2f5;border-radius:12px}
+.so100-review-verify label{display:grid;gap:4px;font-weight:600}.so100-review-verify input{width:100%}
+</style>
+<script id="so100-address">
+(()=>{
+'use strict';
+const norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu,'');
+const group=(...names)=>names.map(norm);
+const local={
+ '713315':{po:['Panuria','Jamgram','Kapista','Roshna'],area:['Panuria','Jamgram','Kapista','Roshna','Rahimpur','Khorabar','Khorabor','কাপিস্টা','কাপিষ্ঠা','জামগ্রাম','রহিমপুর','খোরাবর','খরাবর'],ps:['Barabani','Baraboni','Asansol North']},
+ '713334':{po:['Domahani Bazar','Baraboni','Bhanora','Kelejora'],area:['Domahani','Domohani','Domahani Bazar','Barabani','Baraboni','Bhanora','Kelejora','দোমোহানি','দোমাহানি','দোমহানি','দোমহানি বাজার'],ps:['Barabani','Baraboni','Asansol North']}
+};
+const aliases=s=>{const k=norm(s);return group('Paschim Bardhaman','Paschim Barddhaman','West Bardhaman','Bardhaman','Barddhaman','Burdwan').includes(k)?'paschimbardhaman':k};
+function poNorm(s){return norm(String(s||'').replace(/\s+(?:B\.?O\.?|S\.?O\.?|H\.?O\.?)$/i,''))}
+const matches=(arr,value)=>arr.some(x=>poNorm(x)===poNorm(value));
+const cache=new Map();
+async function postal(pin){
+ if(local[pin])return local[pin].po.map(Name=>({Name,State:'West Bengal',District:'Paschim Bardhaman'}));
+ if(cache.has(pin))return cache.get(pin);
+ const c=new AbortController(),timeout=setTimeout(()=>c.abort(),8000);
+ try{const r=await fetch('https://api.postalpincode.in/pincode/'+pin,{signal:c.signal});if(!r.ok)throw Error('Postal lookup unavailable');const j=await r.json();const rows=j?.[0]?.PostOffice;if(j?.[0]?.Status==='Error')return [];if(!Array.isArray(rows))throw Error('Postal lookup unavailable');const result=rows.filter(x=>x.Name&&x.State&&x.District);cache.set(pin,result);return result}finally{clearTimeout(timeout)}
+}
+window.so100AddressModel={local,norm,poNorm,aliases,matches};
+window.so100BindAddress=({pin,po,area,ps,st,dt,co})=>{
+ if(pin.dataset.so100Bound)return;pin.dataset.so100Bound='1';
+ const fields=[pin,po,area,ps,st,dt].filter(Boolean),hints=new Map();
+ const paint=(e,kind,msg)=>{if(!e)return;let h=hints.get(e);if(!h){h=document.createElement('small');h.className='so100-address-hint';h.setAttribute('aria-live','polite');e.after(h);hints.set(e,h)}h.dataset.kind=kind;h.textContent=msg;h.hidden=!msg;if(kind==='error')e.setAttribute('aria-invalid','true');else e.removeAttribute('aria-invalid')};
+ const suggest=(e,values)=>{if(!e)return;let dl=document.getElementById('so100-list-'+e.id);if(!dl){dl=document.createElement('datalist');dl.id='so100-list-'+e.id;document.body.append(dl)}dl.replaceChildren(...[...new Set(values)].map(v=>{const o=document.createElement('option');o.value=v;return o}));e.setAttribute('list',dl.id)};
+ let generation=0,timer,loadedPin='',rows=null,failed=false,pending=null,advancing=false;
+ const india=()=>norm(co.value)==='india';
+ function validate(){
+  if(!india())return {ok:true,unknown:[]};
+  const p=pin.value.trim(),known=local[p],unknown=[];let ok=true;
+  const fail=(e,m)=>{ok=false;paint(e,'error',m)};
+  if(!/^[1-9]\d{5}$/.test(p)){fail(pin,'Enter a valid 6-digit PIN code.');return {ok:false,unknown}}
+  if(loadedPin!==p||rows===null){fail(pin,failed?'Postal lookup unavailable. Please retry.':'Checking PIN code…');return {ok:false,unknown}}
+  if(!rows.length){fail(pin,'PIN code not found. Check the number.');return {ok:false,unknown}}
+  paint(pin,'ok','✓ PIN code found');
+  const v=po.value.trim();if(!v||!matches(rows.map(r=>r.Name),v))fail(po,'Post office does not match this PIN. Choose a matching name.');else paint(po,'ok','✓ Post office matches PIN');
+  if(!rows.some(r=>norm(r.State)===norm(st.value)))fail(st,'State does not match this PIN.');else paint(st,'ok','✓ State matches PIN');
+  const sameState=rows.filter(r=>norm(r.State)===norm(st.value));
+  if(!sameState.some(r=>aliases(r.District)===aliases(dt.value)))fail(dt,'District does not match this PIN.');else paint(dt,'ok','✓ District matches PIN');
+  if(area){const a=area.value.trim();if(!a)fail(area,'Enter your village / area.');else if(known&&matches(known.area,a)){paint(area,'ok',matches(known.po,a)?'✓ Postal locality matches PIN':'Matches local reference list — not official village verification')}else if(known&&Object.entries(local).some(([key,x])=>key!==p&&matches(x.area,a)))fail(area,'This locality is listed under another PIN code. Correct village or PIN.');else if(matches(rows.map(x=>x.Name),a))paint(area,'ok','✓ Postal locality matches PIN');else{unknown.push('Village / Area');paint(area,'warn','Village not found in postal-office list; confirm separately.')}} 
+  if(ps){const value=ps.value.trim();if(!value)paint(ps,'','');else if(known&&matches(known.ps,value))paint(ps,'ok','Matches local police-station reference list — verify jurisdiction');else{unknown.push('Police Station');paint(ps,'warn','Police jurisdiction is not confirmed by PIN alone. Confirm separately.')}}
+  return {ok,unknown};
+ }
+ async function refresh(){
+  const p=pin.value.trim(),g=++generation;loadedPin='';rows=null;failed=false;
+  for(const e of fields)paint(e,'','');suggest(po,[]);suggest(area,[]);suggest(ps,[]);
+  if(!india()||!/^[1-9]\d{5}$/.test(p)){if(india()&&p)validate();return}
+  paint(pin,'warn','Checking PIN code…');
+  try{const data=await postal(p);if(g!==generation||!pin.isConnected||p!==pin.value.trim()||!india())return;
+   loadedPin=p;rows=data;
+   suggest(po,data.map(x=>x.Name));suggest(area,local[p]?.area||data.map(x=>x.Name));suggest(ps,local[p]?.ps||[]);
+   if(data.length){const r=data[0];if(!st.value){const op=[...st.options].find(o=>norm(o.value)===norm(r.State));if(op){st.value=op.value;st.dispatchEvent(new Event('change',{bubbles:true}))}}
+    if(!dt.value){const op=[...dt.options].find(o=>aliases(o.value)===aliases(r.District));if(op){dt.value=op.value;dt.dispatchEvent(new Event('input',{bubbles:true}))}}
+    if(!po.value&&data.length===1){po.value=r.Name;po.dispatchEvent(new Event('input',{bubbles:true}))}}
+  }catch(_){if(g===generation){loadedPin=p;failed=true}}
+  if(g===generation)validate();
+ }
+ const run=()=>{pending=refresh();return pending};
+ const schedule=()=>{generation++;loadedPin='';rows=null;failed=false;clearTimeout(timer);timer=setTimeout(run,300);for(const e of fields)paint(e,'','')};
+ pin.addEventListener('input',schedule);co.addEventListener('change',schedule);
+ for(const e of fields.filter(x=>x!==pin)){e.addEventListener('input',()=>{if(loadedPin===pin.value.trim())validate()});e.addEventListener('change',()=>{if(loadedPin===pin.value.trim())validate()})}
+ window.so100AddressCheck=async()=>{
+  if(!pin.isConnected||!india())return true;if(advancing)return false;advancing=true;
+  try{clearTimeout(timer);if(loadedPin!==pin.value.trim()||failed){await run()}else if(pending)await pending;
+   if(!pin.isConnected)return false;
+   const r=validate();if(!r.ok){fields.find(e=>e.getAttribute('aria-invalid')==='true')?.focus();return false}
+   if(r.unknown.length&&!window.confirm(r.unknown.join(' and ')+' could not be verified from postal records. Confirm that your details are correct; the Owner must check them manually.'))return false;
+   return true;
+  }finally{advancing=false}
+ };
+ run();
+};
+const late=()=>{const get=id=>document.getElementById(id),st=get('state'),pin=get('pin'),po=get('postOffice'),dt=get('district'),co=get('country');if(st?.dataset.addressReady&&pin&&po&&dt&&co&&!pin.dataset.so100Bound)window.so100BindAddress({pin,po,area:get('area'),ps:get('policeStation'),st,dt,co})};
+new MutationObserver(late).observe(document.body,{childList:true,subtree:true});late();
+})();
+</script>
+<script id="so100-reviews">
+(()=>{
+'use strict';
+window.so100ReviewCall=async body=>{
+ const client=soumikReviewClient();if(!client)throw Error('Review service connection unavailable.');
+ const {data,error}=await client.functions.invoke('website-review',{body});
+ if(error||data?.success!==true){let msg=data?.error||'Review service unavailable. Try again.';try{msg=(await error?.context?.clone?.().json())?.error||msg}catch(_){}throw Error(msg)}
+ return data;
+};
+function mount(){
+ for(const form of document.querySelectorAll('form[onsubmit="saveWebsiteReview(event)"]')){
+  if(form.dataset.so100)continue;form.dataset.so100='1';
+  const isOwner=typeof admin!=='undefined'&&admin===true;if(isOwner){const p=document.createElement('p');p.textContent='Owner accounts can reply to customer reviews in Review Management, but cannot submit a customer review.';form.replaceWith(p);continue}
+  const box=document.createElement('div');box.className='so100-review-verify';
+  box.innerHTML='<label>Application Tracking ID<input name="tracking_id" required maxlength="100" autocomplete="off" placeholder="Your application reference"></label><label>Application email<input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="Email used in application"></label><button type="button" class="btn outline">Send verification code</button><label>Email verification code<input name="code" required maxlength="8" pattern="[0-9]{8}" inputmode="numeric" autocomplete="one-time-code" placeholder="8-digit email code"></label><small>One review per verified application email. Your email and tracking ID are not displayed publicly.</small>';
+  form.prepend(box);const send=box.querySelector('button');send.onclick=async()=>{
+   const tracking=box.querySelector('[name="tracking_id"]'),email=box.querySelector('[name="email"]'),notice=document.getElementById('reviewThanks');
+   if(!tracking.reportValidity()||!email.reportValidity())return;
+   send.disabled=true;try{await window.so100ReviewCall({action:'request_code',tracking_id:tracking.value,email:email.value});notice.textContent='If the details match an eligible application, an 8-digit code will arrive by email. Check Spam too.'}
+   catch(e){notice.textContent=e.message}finally{setTimeout(()=>{send.disabled=false},60000)}
+  };
+ }
+}
+new MutationObserver(mount).observe(document.body,{childList:true,subtree:true});mount();
+})();
+</script>
+
+</body>
 <style id="soumik-v4-fixes">
 body.so-private-page .footer,body.so-private-page footer.soumik-footer-modern{display:none!important}
 body.so-private-page .soumik-admin-main{min-width:0}
@@ -11605,7 +11700,7 @@ if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once
 </script>
 
 <style id="so94-ui">.so94-mark{display:inline-grid;place-items:center;position:absolute;right:10px;top:50%;transform:translateY(-50%);width:20px;height:20px;border-radius:50%;font-size:14px;font-weight:900;pointer-events:none}.so94-mark[data-valid="yes"]{color:#087b49;background:#dcfce7}.so94-mark[data-valid="no"]{color:#b42318;background:#fee4e2}.so94-input-wrap{position:relative;display:block;width:100%;min-width:0}.so94-input-wrap input{padding-right:38px!important}.so63-aadhaar-feedback[data-state="available"]{display:none!important}.soumik-notice{border-radius:16px!important;box-shadow:0 12px 36px #071b5733!important}.manual-decision{border-top:5px solid #1465f6!important}</style>
-<script id="so94-validation">(()=>{'use strict';const ids=new Set(['fullName','fatherName','motherName','mobile','oldMobile','newMobile','contactNumber','phone','email','newEmail','emailId','email_id','panNumber','existingPan','oldPan','voterNumber','epicNumber','pin','pinCode','aadhaarNumber']);function valid(e){const v=e.value.trim(),id=e.id;if(!v)return null;if(id==='aadhaarNumber'){const st=e.closest('label')?.querySelector('.so63-aadhaar-feedback')?.dataset.state;return st==='available'?true:st==='invalid'||st==='blocked'?false:null}if(/mobile|phone|contactNumber/i.test(id))return /^[6-9]\d{9}$/.test(v);if(/email/i.test(id))return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);if(/pan|voter|epic/i.test(id))return e.dataset.so99Checked===v?window.so95IdentityValid(id,v):null;if(/^pin/i.test(id))return /^[1-9]\d{5}$/.test(v);return v.length>=2&&/\p{L}/u.test(v)&&!/[0-9]/.test(v)}function paint(e){let m=e.parentElement.querySelector('.so94-mark');if(!m)return;const v=valid(e);m.hidden=v===null;m.dataset.valid=v?'yes':'no';m.textContent=v===null?'':v?'✓':'×';m.title=v?'Format valid only — not government verification':'Check format';m.setAttribute('aria-label',m.title);if(/pan|voter|epic/i.test(e.id)){const hint=e.parentElement.parentElement.querySelector('.so95-id-hint');if(hint){hint.textContent=v===null?'Enter your card number, then choose Check format.':v?'Format checked — not government identity verification.':window.so95IdentityMessage(e.id);hint.dataset.valid=v===null?'':v?'yes':'no';}if(v===false)e.setAttribute('aria-invalid','true');else e.removeAttribute('aria-invalid');}}function scan(){for(const e of document.querySelectorAll('#app .formgrid input')){if(!ids.has(e.id)||e.dataset.so94Bound)continue;e.dataset.so94Bound='1';if(e.id==='aadhaarNumber'){const label=e.parentElement;const m=document.createElement('span');m.className='so94-mark';m.style.top='auto';m.style.bottom='18px';m.style.transform='none';label.style.position='relative';label.append(m);e.style.paddingRight='38px';const info=label.querySelector('.so63-aadhaar-feedback');if(info)new MutationObserver(()=>paint(e)).observe(info,{attributes:true,childList:true,subtree:true});}else{const w=document.createElement('span');w.className='so94-input-wrap';e.before(w);w.append(e);const m=document.createElement('span');m.className='so94-mark';w.append(m);}if(/pan|voter|epic/i.test(e.id)){e.autocomplete='off';e.spellcheck=false;e.setAttribute('autocapitalize','characters');const hint=document.createElement('small');hint.className='so95-id-hint';hint.id='so95-hint-'+e.id;e.parentElement.after(hint);e.setAttribute('aria-describedby',hint.id);e.inputMode='text';e.maxLength=10;e.autocorrect='off';e.pattern=/pan/i.test(e.id)?'[A-Z]{5}[0-9]{4}[A-Z]':'[A-Z]{3}[0-9]{7}';const controls=document.createElement('div');controls.className='so99-id-controls';const check=document.createElement('button');check.type='button';check.className='btn outline';check.textContent='Check format';check.onclick=()=>{e.value=e.value.trim().toUpperCase();e.dataset.so99Checked=e.value;paint(e)};const official=document.createElement('a');official.href=/pan/i.test(e.id)?'https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/verify-your-pan/verify-pan-UM':'https://electoralsearch.eci.gov.in/';official.target='_blank';official.rel='noopener noreferrer';official.textContent='Official verification';controls.append(check,official);hint.after(controls);e.addEventListener('beforeinput',ev=>{if(ev.inputType!=='insertText'||typeof ev.data!=='string'||ev.data.length!==1||ev.isComposing)return;const start=e.selectionStart??e.value.length,end=e.selectionEnd??start;const proposed=(e.value.slice(0,start)+ev.data+e.value.slice(end)).toUpperCase();const validPrefix=/pan/i.test(e.id)?/^(?:[A-Z]{0,5}|[A-Z]{5}[0-9]{0,4}|[A-Z]{5}[0-9]{4}[A-Z]?)$/:/^(?:[A-Z]{0,3}|[A-Z]{3}[0-9]{0,7})$/;if(!validPrefix.test(proposed)){ev.preventDefault();hint.textContent=window.so95IdentityMessage(e.id)}});e.addEventListener('input',()=>{e.value=e.value.toUpperCase();delete e.dataset.so99Checked;e.setCustomValidity('')});}e.addEventListener('input',()=>paint(e));e.addEventListener('blur',()=>paint(e));paint(e)}}new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});scan();})();</script>
+<script id="so94-validation">(()=>{'use strict';const ids=new Set(['fullName','fatherName','motherName','mobile','oldMobile','newMobile','contactNumber','phone','email','newEmail','emailId','email_id','panNumber','existingPan','oldPan','voterNumber','epicNumber','aadhaarNumber']);function valid(e){const v=e.value.trim(),id=e.id;if(!v)return null;if(id==='aadhaarNumber'){const st=e.closest('label')?.querySelector('.so63-aadhaar-feedback')?.dataset.state;return st==='available'?true:st==='invalid'||st==='blocked'?false:null}if(/mobile|phone|contactNumber/i.test(id))return /^[6-9]\d{9}$/.test(v);if(/email/i.test(id))return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);if(/pan|voter|epic/i.test(id))return window.so95IdentityValid(id,v);if(/^pin/i.test(id))return /^[1-9]\d{5}$/.test(v);return v.length>=2&&/\p{L}/u.test(v)&&!/[0-9]/.test(v)}function paint(e){let m=e.parentElement.querySelector('.so94-mark');if(!m)return;const v=valid(e);m.hidden=v===null;m.dataset.valid=v?'yes':'no';m.textContent=v===null?'':v?'✓':'×';m.title=v?(/pan|voter|epic/i.test(e.id)?'Correct number format only — not government identity verification':'Valid input'):'Check input';m.setAttribute('aria-label',m.title);if(/pan|voter|epic/i.test(e.id)){const hint=e.parentElement.parentElement.querySelector('.so95-id-hint');if(hint){hint.textContent=v===false?window.so95IdentityMessage(e.id):'';hint.hidden=v!==false;hint.dataset.valid=v===null?'':v?'yes':'no';}if(v===false)e.setAttribute('aria-invalid','true');else e.removeAttribute('aria-invalid');}}function scan(){for(const e of document.querySelectorAll('#app .formgrid input')){if(!ids.has(e.id)||e.dataset.so94Bound)continue;e.dataset.so94Bound='1';if(e.id==='aadhaarNumber'){const label=e.parentElement;const m=document.createElement('span');m.className='so94-mark';m.style.top='auto';m.style.bottom='18px';m.style.transform='none';label.style.position='relative';label.append(m);e.style.paddingRight='38px';const info=label.querySelector('.so63-aadhaar-feedback');if(info)new MutationObserver(()=>paint(e)).observe(info,{attributes:true,childList:true,subtree:true});}else{const w=document.createElement('span');w.className='so94-input-wrap';e.before(w);w.append(e);const m=document.createElement('span');m.className='so94-mark';w.append(m);}if(/pan|voter|epic/i.test(e.id)){e.autocomplete='off';e.spellcheck=false;e.setAttribute('autocapitalize','characters');const hint=document.createElement('small');hint.className='so95-id-hint';hint.id='so95-hint-'+e.id;e.parentElement.after(hint);e.setAttribute('aria-describedby',hint.id);e.inputMode='text';e.maxLength=10;e.autocorrect='off';e.pattern=/pan/i.test(e.id)?'[A-Z]{5}[0-9]{4}[A-Z]':'[A-Z]{3}[0-9]{7}';e.addEventListener('input',()=>{e.value=e.value.toUpperCase();e.setCustomValidity('')});}e.addEventListener('input',()=>paint(e));e.addEventListener('blur',()=>paint(e));paint(e)}}new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});scan();})();</script>
 </html>
 
 <script id="so98-website-review-management">
@@ -11631,17 +11726,17 @@ if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once
   const x=btn('×',()=>d.close());x.setAttribute('aria-label','Close');
   heading.append(title,x);const body=node('div','','so96-refund-body');d.append(heading,body);D.body.append(d);
   d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
-  let seq=0;
+  let seq=0,offset=0;const pageSize=50;
   const render=async()=>{
    const current=++seq;body.replaceChildren(node('p','Loading reviews…','so96-refund-alert'));
    try{
-    const result=await reviewApi('list');if(!body.isConnected||current!==seq)return;
-    const rows=Array.isArray(result.reviews)?result.reviews:[];
+    W.soumikSupabaseReady?.();if(!W.soumikSupabase)throw Error('Review service connection unavailable.');const {data:result,error:listError}=await W.soumikSupabase.rpc('so100_list_website_reviews',{p_offset:offset});if(listError||!result?.success)throw Error('Owner login and MFA required, or review list unavailable.');if(!body.isConnected||current!==seq)return;
+    const rows=(Array.isArray(result.reviews)?result.reviews:[]).slice(0,pageSize);
     const pending=rows.filter(r=>!r.is_published).length;
     const overview=node('section','','so96-refund-card');
-    overview.append(node('h3',pending+' pending review'+(pending===1?'':'s')),node('p','Publish genuine feedback to display it publicly. Hide reviews that contain private information or spam.'));
+    overview.append(node('h3',result.total+' reviews · '+result.pending+' hidden / pending'),node('p','New verified reviews are public with an automatic reply. You can edit the reply or hide spam/private information.'));
     const controls=node('div','','so96-refund-actions');
-    controls.append(btn('Refresh',()=>render()));overview.append(controls);
+    controls.append(btn('Refresh',()=>render()));if(offset>0)controls.append(btn('Previous',()=>{offset=Math.max(0,offset-pageSize);render()}));if(result.reviews.length>pageSize)controls.append(btn('Next',()=>{offset+=pageSize;render()}));overview.append(controls);
     body.replaceChildren(overview);
     if(!rows.length)body.append(node('p','No customer reviews yet.','so96-refund-alert'));
     for(const r of rows){
@@ -11658,7 +11753,10 @@ if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once
       try{await reviewApi(r.is_published?'hide':'publish',r.id);await render();W.soumikLoadPublicReviews?.();}
       catch(e){action.disabled=false;action.textContent=r.is_published?'Hide review':'Publish review';card.append(node('p',e.message,'so96-refund-alert error'));}
      },r.is_published?'':'primary');
-     actions.append(action);card.append(actions);body.append(card);
+     const reply=node('textarea');reply.rows=3;reply.maxLength=1000;reply.value=String(r.owner_reply||'');reply.placeholder='Write a public reply';reply.setAttribute('aria-label','Owner reply');
+     card.append(node('p',r.reply_is_auto?'Automatic reply':'Owner reply'),reply);
+     const save=btn('Save owner reply',async()=>{save.disabled=true;try{const db=W.soumikSupabase;const {data,error}=await db.rpc('so100_reply_website_review',{p_id:r.id,p_reply:reply.value.trim()});if(error||!data?.success)throw Error('Reply could not be saved. Check your owner session and message.');await render();W.soumikLoadPublicReviews?.()}catch(e){save.disabled=false;card.append(node('p',e.message,'so96-refund-alert error'))}},'primary');
+     actions.append(action,save);card.append(actions);body.append(card);
     }
    }catch(e){if(body.isConnected&&current===seq)body.replaceChildren(node('p',e.message,'so96-refund-alert error'))}
   };
