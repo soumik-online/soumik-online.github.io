@@ -1,6 +1,18 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-so-build="V98.1">
  <head>
+  <!-- V97: remove a sensitive refund token from the visible URL before other scripts run. -->
+  <script id="so97-refund-link-boot">
+  (()=>{try{
+   const u=new URL(location.href),id=u.searchParams.get('refund');
+   if(!/^[A-Za-z0-9_-]{4,100}$/.test(id||''))return;
+   const h=new URLSearchParams(u.hash.slice(1));if(!h.has('refund_token'))return;
+   let token=h.get('refund_token')||'';
+   if(!/^[a-f0-9]{64}$/.test(token))token='';
+   if(token)Object.defineProperty(window,'so97TakeRefundToken',{configurable:true,value:()=>{const value=token;token='';delete window.so97TakeRefundToken;return value}});
+   u.hash='';history.replaceState(history.state,'',u.pathname+u.search);
+  }catch(_){}})();
+  </script>
   <meta name="google-site-verification" content="wt3fpmRwkveJ3WCGPWfm5Sq_CIMnWuYGsQydNwnh3x0"/>
 <!-- V51: render guard is installed before any legacy layout is painted. -->
 <script id="so51-startup-class">document.documentElement.classList.add('so51-booting');</script>
@@ -4973,16 +4985,16 @@ window.saveWebsiteReview=async function(e){
  e.preventDefault();const form=e.currentTarget;const button=form.querySelector('[type="submit"]');
  const notice=document.getElementById('reviewThanks');const f=Object.fromEntries(new FormData(form));
  const reviewer=String(f.reviewer||'').trim(),review=String(f.review||'').trim(),rating=Number(f.rating);
- if(!reviewer||review.length<5||review.length>1000||!Number.isInteger(rating)||rating<1||rating>5){if(notice)notice.textContent='Please enter a valid name, rating and review.';return;}
+ if(!reviewer||reviewer.length>60||review.length<5||review.length>1000||!Number.isInteger(rating)||rating<1||rating>5){if(notice)notice.textContent='Please enter a valid name, rating and review.';return;}
  const client=soumikReviewClient();if(!client){if(notice)notice.textContent='Cannot connect to the review database. Try again later.';return;}
  if(button)button.disabled=true;
  try{
   const {error}=await client.from('website_reviews').insert({reviewer,rating,review});
   if(error)throw error;
-  if(notice)notice.textContent='Thank you! Your review is now visible to visitors.';
+  if(notice)notice.textContent='Thank you! Your review has been submitted. It will be visible to everyone after Owner approval.';
   form.reset();await soumikLoadPublicReviews();
   if(location.hash==='#reviews'){setTimeout(()=>{document.querySelector('#reviewThanks')?.scrollIntoView({behavior:'smooth',block:'center'});},100);}
- }catch(err){console.warn('Review submission:',err);if(notice)notice.textContent='Review could not be saved. Check database setup and try again.';}
+ }catch(err){console.warn('Review submission:',err);if(notice)notice.textContent='Review could not be submitted. Please check your details and try again later.';}
  finally{if(button)button.disabled=false;}
 };
 
@@ -5776,7 +5788,7 @@ button,.btn{min-height:44px;touch-action:manipulation}
  state.users=[owner];session=owner.id;admin=true;}
  window.soumikLoadData=async()=>{await loadAll();return true;};
  window.soumikCloudSaveAll=async(items)=>{if(!admin)return;const rows=(items||[]).filter(a=>!so67Cancelled(a)).map(a=>({tracking_id:a.id,owner_id:session,payload:cleanApp(a),status:a.status||'Submitted'}));if(!rows.length)return;const {error}=await client.from('applications').upsert(rows,{onConflict:'tracking_id'});if(error)throw error;};
- window.soumikCloudInsertApplication=async(a,uploadToken)=>{const payload=cleanApp(a);if(!/^(?:SO-[A-F0-9]{32}|(?:PAN|VOT|AAD|PDL|APP)[A-Z2-7]{12}|(?:PAN|VOT|AAD|RAT|OTH)-[0-9]{2}[A-Z][0-9][A-Z][0-9])$/.test(a.id))throw Error('Invalid secure tracking ID');const {data,error}=await client.functions.invoke('soumik-submit-application',{body:{payload,upload_token:uploadToken}});if(error){let detail='',httpStatus=0,code='';try{const response=error.context;httpStatus=Number(response?.status)||0;const body=await response?.clone?.().json();if(typeof body?.error==='string')detail=body.error.slice(0,300);if(typeof body?.code==='string')code=body.code;}catch(_){}throw Object.assign(Error((httpStatus?'HTTP '+httpStatus:'Application submission failed')+(detail?' — '+detail:'')),{httpStatus,code,submitStage:'final'});}if(data?.success!==true||data.tracking_id!==a.id||! /^[a-f0-9]{64}$/.test(data.checkout_token)||!Number.isSafeInteger(data.amount)||data.amount<0||data.currency!=='INR')throw Object.assign(Error('Application confirmation could not be verified'),{submitStage:'final'});window.so75CheckoutTokens.set(a.id,data.checkout_token);a.fee=data.amount/100;return {table:'applications',trackingId:a.id,amount:data.amount};};
+ window.soumikCloudInsertApplication=async(a,uploadToken)=>{const payload=cleanApp(a);if(!/^(?:SO-[A-F0-9]{32}|(?:PAN|VOT|AAD|PDL|APP)[A-Z2-7]{12}|(?:PAN|VOT|AAD|RAT|OTH)-[0-9]{2}[A-Z][0-9][A-Z][0-9])$/.test(a.id))throw Error('Invalid secure tracking ID');const {data,error}=await client.functions.invoke('soumik-submit-application',{body:{payload,upload_token:uploadToken}});if(error){let detail='',httpStatus=0,code='',retrySafe=false;try{const response=error.context;httpStatus=Number(response?.status)||0;const body=await response?.clone?.().json();if(typeof body?.error==='string')detail=body.error.slice(0,300);if(typeof body?.code==='string')code=body.code;retrySafe=body?.retry_safe===true;}catch(_){}throw Object.assign(Error((httpStatus?'HTTP '+httpStatus:'Application submission failed')+(detail?' — '+detail:'')),{httpStatus,code,retrySafe,submitStage:'final'});}if(data?.success!==true||data.tracking_id!==a.id||! /^[a-f0-9]{64}$/.test(data.checkout_token)||!Number.isSafeInteger(data.amount)||data.amount<0||data.currency!=='INR')throw Object.assign(Error('Application confirmation could not be verified'),{submitStage:'final'});window.so75CheckoutTokens.set(a.id,data.checkout_token);a.fee=data.amount/100;return {table:'applications',trackingId:a.id,amount:data.amount};};
  window.soumikCloudTrack=async(id)=>{const {data,error}=await client.rpc('public_track_application',{p_tracking_id:id});if(error)throw error;return Array.isArray(data)?(data[0]||null):data;};
  window.soumikCloudUpdateStatus=async(a)=>{if(!admin)throw new Error('Owner permission required');const {data,error}=await client.rpc('so72_update_application_status',{p_tracking_id:a.id,p_status:a.status,p_note:a.adminNote||''});if(error||data?.success!==true)throw error||Error('Status not saved');if(data.changed)window.soumikNotify?.('Status saved; notification queued.','success');return data;};
 
@@ -6394,12 +6406,12 @@ window.submitApplication=async function(){
  const currentDraft=draft;
  const earlier=submittedDrafts.get(currentDraft);
  if(earlier?.state==='saved'){checkoutView(earlier.a);return;}
- if(earlier?.state==='uncertain'){window.so95SubmitIssue(earlier.a.id,'uncertain');return;}
+ if(earlier?.state==='uncertain'){window.so95SubmitIssue(earlier.a.id,earlier.kind||'uncertain',earlier.code||'');return;}
  busy.add('submit');let a=null;
  try{
   const s=SERVICES[service];if(!s)throw Error('Service not found');
   const details={...soumikSafeDetails({...draft,oldMobile:draft.oldMobile||'',fee:s.fee,paymentMethod:'',paymentStatus:'PENDING'}),...Object.fromEntries(Object.entries(draft).filter(([k,v])=>typeof v==='string'&&v.startsWith('data:')&&(['photo','signature','aadhaar','aadhaarBack','addressProof','dobProof','oldPanProof','correctionProof','relationVoter','relationSlip','document'].includes(k)||/^(reupload_|corrected_)/i.test(k))))};
-  a={...details,id:window.so77NewId(service),type:service,fullName:draft.fullName||'',mobile:draft.mobile||draft.newMobile||'',status:'Submitted',adminNote:'',date:new Date().toISOString(),history:[{status:'Submitted',at:new Date().toISOString(),note:''}]};
+  a={...details,id:earlier?.state==='retry'&&earlier.a?.type===service?earlier.a.id:window.so77NewId(service),type:service,fullName:draft.fullName||'',mobile:draft.mobile||draft.newMobile||'',status:'Submitted',adminNote:'',date:new Date().toISOString(),history:[{status:'Submitted',at:new Date().toISOString(),note:''}]};
   if(!a.fullName||!a.mobile)throw Error('নাম এবং মোবাইল নম্বর পূরণ করুন।');
   const client=getClient();if(!client)throw Error('Supabase SDK load হয়নি। আবেদন সংরক্ষণ হয়নি।');
   const result=await window.soumikCloudInsertApplication(a);
@@ -6414,11 +6426,18 @@ window.submitApplication=async function(){
   notify('Application submitted: '+a.id);
  }catch(e){
   if(submittedDrafts.get(currentDraft)?.state==='saved'){window.so95SubmitIssue(a.id,'saved');}
-  else if(e?.code==='SO63_DUPLICATE'){step=0;goStep();window.so63ShowDuplicate?.();}
+  else if(e?.code==='SO63_DUPLICATE'){step=0;goStep();window.so63ShowDuplicate?.();window.so95SubmitIssue(a?.id||'','duplicate','SO63_DUPLICATE');}
+  else if(a&&e?.submitStage==='final'&&e.retrySafe===true&&['UPLOAD_SESSION_INVALID','DOCUMENT_UPLOAD_INCOMPLETE','DOCUMENT_REFERENCE_MISMATCH','DOCUMENT_MISSING_OR_INVALID','DOCUMENT_REFERENCE_INVALID','APPLICATION_VALIDATION_FAILED','SITE_MAINTENANCE'].includes(e.code)){
+   // The server identified a specific rollback. A human can retry, but the
+   // reference remains the same to prevent duplicate records/payments.
+   submittedDrafts.set(currentDraft,{state:'retry',a,code:e.code});
+   window.so95SubmitIssue(a.id,'retry',e.code);
+  }
   else if(a&&e?.submitStage==='final'){
    // A failed or ambiguous confirmation is not proof that no row exists. Don't issue a fresh ID on repeated clicks.
-   submittedDrafts.set(currentDraft,{state:'uncertain',a});
-   window.so95SubmitIssue(a.id,e.httpStatus===409?'conflict':'uncertain');
+   const kind=e.httpStatus===409?'conflict':'uncertain',code=/^[A-Z0-9_-]{1,48}$/.test(String(e.code||''))?String(e.code):'';
+   submittedDrafts.set(currentDraft,{state:'uncertain',a,kind,code});
+   window.so95SubmitIssue(a.id,kind,code);
   }else{window.so95SubmitIssue(a?.id||'','upload');}
  }finally{busy.delete('submit')}
 };
@@ -10842,9 +10861,9 @@ window.so61RefreshPayments=async function(btn){
 'use strict';
 const types=new Set(['pan','pancorrection','pancontact','voter','votercorrection','votermobile','pvc','download','voterdownload']);
 const copy={
- en:{checking:'Checking eligibility for this service…',available:'Checksum valid (not UIDAI verification). Duplicate applications are checked on submission.',blocked:'This Aadhaar number cannot be used to submit another application for this service. Please contact support or use your existing tracking ID.',error:'Unable to verify eligibility. Please retry before continuing.',limited:'Too many checks. Please retry in a minute.',invalid:'Invalid Aadhaar number or checksum.',notice:'Used to prevent duplicate applications for this service only.'},
- bn:{checking:'এই সার্ভিসের জন্য যাচাই করা হচ্ছে…',available:'চেকসাম সঠিক (UIDAI যাচাই নয়)। জমা দেওয়ার সময় ডুপ্লিকেট পরীক্ষা হবে।',blocked:'এই আধার নম্বর দিয়ে এই সার্ভিসে আবার আবেদন করা যাবে না। আগের ট্র্যাকিং আইডি ব্যবহার করুন অথবা সাপোর্টে যোগাযোগ করুন।',error:'যাচাই করা যায়নি। আবার চেষ্টা করুন।',limited:'অনেকবার যাচাই হয়েছে। এক মিনিট পরে চেষ্টা করুন।',invalid:'আধার নম্বর বা চেকসাম ভুল।',notice:'শুধু এই সার্ভিসে একই আবেদন পুনরায় জমা আটকাতে ব্যবহার করা হয়।'},
- hi:{checking:'इस सेवा के लिए पात्रता जाँची जा रही है…',available:'नंबर का प्रारूप सही है। आवेदन जमा करते समय डुप्लिकेट की जाँच होगी।',blocked:'इस आधार नंबर से इस सेवा में दोबारा आवेदन नहीं किया जा सकता। पुरानी ट्रैकिंग आईडी का उपयोग करें या सहायता से संपर्क करें।',error:'जाँच नहीं हो सकी। फिर कोशिश करें।',limited:'बहुत अधिक जाँच हुई हैं। एक मिनट बाद फिर कोशिश करें।',invalid:'12 अंकों का आधार नंबर दर्ज करें।',notice:'केवल इस सेवा में दोबारा आवेदन रोकने के लिए उपयोग किया जाता है।'}
+ en:{checking:'Checking eligibility for this service…',available:'Checksum valid (not UIDAI verification). Duplicate applications are checked on submission.',blocked:'A non-cancelled application for this Aadhaar and service already exists. Use its tracking ID or contact support. You can reapply after cancellation.',error:'Unable to verify eligibility. Please retry before continuing.',limited:'Too many checks. Please retry in a minute.',invalid:'Invalid Aadhaar number or checksum.',notice:'Used to prevent duplicate applications for this service only.'},
+ bn:{checking:'এই সার্ভিসের জন্য যাচাই করা হচ্ছে…',available:'চেকসাম সঠিক (UIDAI যাচাই নয়)। জমা দেওয়ার সময় ডুপ্লিকেট পরীক্ষা হবে।',blocked:'এই আধার নম্বর ও সার্ভিসে একটি বাতিল না হওয়া আবেদন আছে। আগের ট্র্যাকিং আইডি ব্যবহার করুন অথবা সাপোর্টে যোগাযোগ করুন। আবেদন বাতিল হলে আবার আবেদন করা যাবে।',error:'যাচাই করা যায়নি। আবার চেষ্টা করুন।',limited:'অনেকবার যাচাই হয়েছে। এক মিনিট পরে চেষ্টা করুন।',invalid:'আধার নম্বর বা চেকসাম ভুল।',notice:'শুধু এই সার্ভিসে একই আবেদন পুনরায় জমা আটকাতে ব্যবহার করা হয়।'},
+ hi:{checking:'इस सेवा के लिए पात्रता जाँची जा रही है…',available:'नंबर का प्रारूप सही है। आवेदन जमा करते समय डुप्लिकेट की जाँच होगी।',blocked:'इस आधार नंबर और सेवा के लिए एक ऐसा आवेदन मौजूद है जो रद्द नहीं हुआ है। पुराने ट्रैकिंग आईडी का उपयोग करें या सहायता से संपर्क करें। रद्द होने के बाद नया आवेदन कर सकते हैं।',error:'जाँच नहीं हो सकी। फिर कोशिश करें।',limited:'बहुत अधिक जाँच हुई हैं। एक मिनट बाद फिर कोशिश करें।',invalid:'12 अंकों का आधार नंबर दर्ज करें।',notice:'केवल इस सेवा में दोबारा आवेदन रोकने के लिए उपयोग किया जाता है।'}
 };
 const tr=k=>{let l='en';try{l=sessionStorage.getItem('soumik_lang')||document.getElementById('lang')?.value||'en'}catch(_){}return (copy[l]||copy.en)[k]||copy.en[k]};
 const norm=v=>String(v||'').replace(/[\s-]/g,'');
@@ -11169,19 +11188,29 @@ window.so95IdentityValid=(id,value)=>{
 };
 window.so95IdentityMessage=id=>/pan/i.test(id)?'Enter the 10-character individual PAN: the fourth character is P.':'Enter the 10-character EPIC number: 3 letters and 7 digits. Older EPIC formats may require support.';
 window.so95Progress=message=>{const node=document.querySelector('.soumik-submit-progress-card strong');if(node)node.textContent=message;};
-window.so95SubmitIssue=(id,kind)=>{
+window.so95SubmitIssue=(id,kind,code='')=>{
  const root=document.getElementById('app');if(!root)return;root.querySelector('.so95-submit-issue')?.remove();
  const box=document.createElement('section');box.className='so95-submit-issue';box.setAttribute('role','alert');
  const h=document.createElement('h3'),p=document.createElement('p'),ref=document.createElement('p');
- h.textContent=kind==='upload'?'Application not confirmed':kind==='saved'?'Application saved — checkout not displayed':kind==='conflict'?'Application conflict (HTTP 409)':'Application confirmation unavailable';
- p.textContent=kind==='upload'?'Document upload or form preparation could not be completed. Check your documents and connection, then try again.':kind==='saved'?'The server saved your application. Use the same Submit button to open checkout again. Do not create another application.':'The server has not confirmed this submission. An application may already exist. Do not pay or submit a second application until the reference is checked.';
+ h.textContent=kind==='duplicate'?'Application already exists':kind==='retry'?'Application not saved — check details and retry':kind==='upload'?'Application not confirmed':kind==='saved'?'Application saved — checkout not displayed':kind==='conflict'?'Application conflict (HTTP 409)':'Application confirmation unavailable';
+ const retryMessages={
+  UPLOAD_SESSION_INVALID:'Your document upload session expired. Click Submit again to renew the secure upload using this same application reference.',
+  DOCUMENT_UPLOAD_INCOMPLETE:'A document upload is incomplete. Check your documents and submit again using this same reference.',
+  DOCUMENT_REFERENCE_MISMATCH:'A document reference did not match. Check or select your documents again before retrying.',
+  DOCUMENT_MISSING_OR_INVALID:'A document is missing or invalid. Select your documents again before retrying.',
+  DOCUMENT_REFERENCE_INVALID:'Secure document verification failed. Check your documents and submit again.',
+  APPLICATION_VALIDATION_FAILED:'Check your application details, then submit again using this same reference.',
+  SITE_MAINTENANCE:'The website is temporarily under maintenance. Return later to retry using this same reference.'
+ };
+ p.textContent=kind==='duplicate'?'A non-cancelled application for this service already exists. Use its previous tracking ID or contact support. You can reapply after cancellation. Do not pay twice for the same application.':kind==='retry'?(retryMessages[code]||'Check the application details and retry using the same reference.'):kind==='upload'?'Document upload or form preparation could not be completed. Check your documents and connection, then try again.':kind==='saved'?'The server saved your application. Use the same Submit button to open checkout again. Do not create another application.':'The server has not confirmed this submission. An application may already exist. Do not pay or submit a second application until the reference is checked.';
  if(id)ref.textContent='Attempt reference: '+id;
  box.append(h,p,ref);
+ if(['conflict','retry','duplicate','uncertain'].includes(kind)&&/^[A-Z0-9_-]{1,48}$/.test(code)){const diagnostic=document.createElement('p');diagnostic.textContent='Server error code: '+code;box.append(diagnostic);}
  if(kind!=='upload'&&kind!=='saved'){
   const actions=document.createElement('div');actions.className='actions';
   const track=document.createElement('button');track.className='btn outline';track.type='button';track.textContent='Track application';track.onclick=()=>{window.go?.('tracking');const input=document.getElementById('trackInput');if(input)input.value=id;};
   const help=document.createElement('button');help.className='btn outline';help.type='button';help.textContent='Contact support';help.onclick=()=>{window.so52ApplicationHelp?.('Please check whether this attempt was saved. Do not share Aadhaar numbers or OTPs.');const f=document.getElementById('so52-help-id');if(f)f.value=id;};
-  actions.append(track,help);box.append(actions);
+  if(!['retry','duplicate'].includes(kind))actions.append(track);actions.append(help);box.append(actions);
  }
  root.prepend(box);box.scrollIntoView({block:'center',behavior:'instant'});
 };
@@ -11209,7 +11238,7 @@ window.so95ConfirmCancellation=a=>new Promise(resolve=>{
 </script>
 
 
-<!-- SOUMIK ONLINE V96.2: refund UI, clearer owner deletion errors and safe payment refund routing. Requires the refund-management Edge Function. -->
+<!-- SOUMIK ONLINE V97.2: direct refund email links, same-reference recovery, and reapplication after cancellation. Requires the refund-management Edge Function. -->
 <style id="so96-refund-style">
 .so96-refund-dialog{width:min(820px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-sizing:border-box;border:1px solid #d8e4f2;border-radius:23px;padding:0;background:#f5f8fc;color:#172d4d;box-shadow:0 30px 100px #0b224b66;overflow:auto;font-family:inherit}
 .so96-refund-dialog::backdrop{background:#0b1d37b8;backdrop-filter:blur(3px)}
@@ -11367,19 +11396,56 @@ W.so96OpenOwnerRefund=async function(id,intent={}){
  };
  await render();
 };
-async function readQRFile(file){
- if(!file||!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>3*1024*1024||file.size<=0)throw Error('Upload a JPG, PNG or WEBP image up to 3 MB.');
- if(typeof W.BarcodeDetector!=='function')return null;
- let bmp;try{const detector=new W.BarcodeDetector({formats:['qr_code']});bmp=await createImageBitmap(file);const results=await detector.detect(bmp);const values=[...new Set(results.map(x=>x.rawValue))];if(values.length!==1)return null;return parseQR(values[0])}catch(_){return null}finally{bmp?.close?.()}
+// V98.1: copy the selected file immediately, rather than reopening a mobile
+// content-provider file or a sliced File object when submitting the form.
+async function copyQRBytes(file){
+ const readError='Could not access this image. Save the QR image in Photos or Downloads, open your refund link in Chrome and select that saved JPG, PNG or WEBP file again.';
+ if(typeof file.arrayBuffer==='function'){
+  try{return new Uint8Array(await file.arrayBuffer())}catch(_){}
+ }
+ const viaReader=mode=>new Promise((resolve,reject)=>{
+  const r=new FileReader();
+  r.onload=()=>resolve(r.result);
+  r.onerror=r.onabort=()=>reject(Error(readError));
+  try{r[mode](file)}catch(e){reject(e)}
+ });
+ try{const raw=await viaReader('readAsArrayBuffer');if(raw instanceof ArrayBuffer)return new Uint8Array(raw)}catch(_){}
+ try{
+  const raw=await viaReader('readAsDataURL');
+  if(typeof raw!=='string'||!/^data:[^,]*;base64,/i.test(raw))throw Error(readError);
+  const binary=atob(raw.slice(raw.indexOf(',')+1));
+  if(binary.length>3*1024*1024)throw Error(readError);
+  return Uint8Array.from(binary,c=>c.charCodeAt(0));
+ }catch(_){throw Error(readError)}
 }
-const file64=file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(Error('Could not read image.'));reader.readAsDataURL(file)});
-W.so96CustomerRefund=async function(id,initialToken=''){
- if(!isId(id))return;let token=isToken(initialToken)?initialToken:'';
+async function readQRFile(file){
+ const max=3*1024*1024;
+ if(!file||file.size>max||file.size<12)throw Error('Choose a JPG, PNG or WEBP image up to 3 MB.');
+ const data=await copyQRBytes(file);
+ if(data.length!==file.size||data.length<12||data.length>max)throw Error('Image could not be copied completely. Save it locally and select it again.');
+ const head=a=>a.every((v,i)=>data[i]===v);
+ const mime=head([137,80,78,71,13,10,26,10])?'image/png':head([255,216,255])?'image/jpeg':head([82,73,70,70])&&String.fromCharCode(...data.slice(8,12))==='WEBP'?'image/webp':'';
+ if(!mime)throw Error('This file is not a supported JPG, PNG or WEBP image.');
+ const image=new Blob([data],{type:mime});
+ const chunks=[];
+ for(let i=0;i<data.length;i+=32768)chunks.push(String.fromCharCode(...data.subarray(i,i+32768)));
+ const dataUrl='data:'+mime+';base64,'+btoa(chunks.join(''));
+ let values=[],bmp;
+ if(typeof W.BarcodeDetector==='function'){
+  try{const detector=new W.BarcodeDetector({formats:['qr_code']});bmp=await createImageBitmap(image);const results=await detector.detect(bmp);values=[...new Set(results.map(x=>x.rawValue))]}catch(_){}finally{bmp?.close?.()}
+ }
+ if(values.length>1)throw Error('Choose an image with only one UPI QR code.');
+ let value=null;
+ if(values.length===1){try{value=parseQR(values[0])}catch(_){throw Error('This QR is not a supported UPI payment QR. Upload your own UPI QR or choose UPI ID.')}}
+ return {dataUrl,value};
+}
+W.so96CustomerRefund=async function(id,initialToken='',initialMethod=''){
+ if(!isId(id))return;let token=isToken(initialToken)?initialToken:'',preferred=initialMethod==='QR'?'QR':'UPI';
  const {body}=openDialog('Refund Details');
  const sendLink=()=>{
-  body.replaceChildren();const c=card('Verify your registered email'),email=inputField('Application email','email','Enter the email used in your application'),msg=txt('p','','so96-refund-alert');msg.hidden=true;
-  c.append(txt('p','For your privacy, refund details are available only after email verification.'),meta([['Tracking ID',id]]),email.box);
-  const controls=actions();const send=button('Send Secure Verification Link',()=>{const value=email.i.value.trim();if(!value||!email.i.reportValidity()){notify(msg,'Enter the email used in your application.','error');return}run(send,msg,()=>api('customer_send_link',{tracking_id:id,email:value}),()=>notify(msg,'If the application and email match, a secure verification link will be sent. Check your email.','success'))},'primary');controls.append(send);c.append(controls,msg);body.append(c);
+  body.replaceChildren();const c=card('Get a fresh secure refund link'),email=inputField('Your email address','email','Email used for this application'),msg=txt('p','','so96-refund-alert');msg.hidden=true;
+  c.append(txt('p','Your old refund link may have expired or this page was opened without a secure email link. Enter the same email address where you received your refund message; we will send you a new link. No password or UPI PIN needed.'),meta([['Tracking ID',id]]),email.box);
+  const controls=actions();const send=button('Email me a new secure link',()=>{const value=email.i.value.trim();if(!value||!email.i.reportValidity()){notify(msg,'Enter the email used in your application.','error');return}run(send,msg,()=>api('customer_send_link',{tracking_id:id,email:value,preferred_method:preferred}),()=>notify(msg,'If the email matches your application, a fresh link will arrive in your inbox. Open it to enter your refund details.','success'))},'primary');controls.append(send);c.append(controls,msg);body.append(c);
  };
  const show=async()=>{
   if(!token){sendLink();return}
@@ -11387,16 +11453,16 @@ W.so96CustomerRefund=async function(id,initialToken=''){
   try{const data=await api('customer_get',{tracking_id:id,token});if(!body.isConnected)return;const r=data.refund;if(refundRef(r)!==id||!amountValid(r.amount_paise))throw Error('Refund information unavailable.');
    body.replaceChildren(refundOverview(r));
    if(r.status!=='DETAILS_REQUESTED'){body.append(txt('div',r.status==='REFUNDED'?'Your refund has been recorded as completed.':r.status==='PROCESSING'?'Your refund is being processed.':'Your refund details have been received.','so96-refund-alert success'));return;}
-   const form=card('Submit your UPI details'),name=inputField('Account holder name','text','Enter account holder name'),upi=inputField('UPI ID','text','username@bank'),file=inputField('Upload UPI QR code','file'),msg=txt('p','','so96-refund-alert');msg.hidden=true;
-   name.i.maxLength=100;upi.i.maxLength=165;upi.i.autocomplete='off';upi.i.spellcheck=false;file.i.accept='image/png,image/jpeg,image/webp';
-   let selected='UPI',chosen=null,decoding=false;
-   const options=txt('div','','so96-refund-options');for(const [value,label] of [['UPI','UPI ID'],['QR','Upload QR Code']]){let l=txt('label');let v=doc.createElement('input');v.type='radio';v.name='so96-customer-method';v.value=value;v.checked=value===selected;v.onchange=()=>{if(v.checked){selected=value;file.box.hidden=value!=='QR';file.box.style.display=value==='QR'?'grid':'none';if(value==='UPI'){chosen=null;file.i.value=''}notify(msg,'')}};l.append(v,txt('span',label));options.append(l)}
-   file.box.hidden=true;file.box.style.display='none';
-   file.i.onchange=async()=>{chosen=null;const f=file.i.files?.[0];if(!f)return;decoding=true;try{const value=await readQRFile(f);chosen=f;if(value){upi.i.value=value.upi;if(value.name&&!name.i.value)name.i.value=value.name;notify(msg,'UPI ID read from your QR. Check it carefully before submitting.','success')}else{notify(msg,'QR could not be read on this browser. Enter the UPI ID printed in your payment app. Your uploaded QR will still be available for Owner review.')}}catch(e){file.i.value='';notify(msg,e.message,'error')}finally{decoding=false}};
-   const controls=actions(),submit=button('Submit Refund Details',()=>{const n=name.i.value.trim(),u=vpa(upi.i.value);if(decoding||!n||!validVpa(u)||(selected==='QR'&&!chosen)){notify(msg,'Enter the account holder name and a valid UPI ID; attach a QR image if using QR.','error');return}
-    run(submit,msg,async()=>api('customer_submit_details',{tracking_id:id,token,method:selected,recipient_name:n,recipient_upi_id:u,qr_image:selected==='QR'?await file64(chosen):null}),()=>{body.replaceChildren(card('Refund details submitted'),txt('div','The Owner has received your details. Your refund is not yet complete.','so96-refund-alert success'));token='';})
+   const form=card('Choose how to receive your refund'),name=inputField('Account holder name','text','Enter account holder name'),upi=inputField('UPI ID','text','username@bank'),file=inputField('Upload UPI QR code','file'),msg=txt('p','','so96-refund-alert');msg.hidden=true;
+   name.i.maxLength=100;upi.i.maxLength=165;upi.i.autocomplete='off';upi.i.spellcheck=false;file.i.accept='image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp';
+   let selected=preferred,chosen=null,decodedUPI='',decoding=false,selection=0;
+   const options=txt('div','','so96-refund-options');for(const [value,label] of [['UPI','UPI ID'],['QR','Upload QR Code']]){let l=txt('label');let v=doc.createElement('input');v.type='radio';v.name='so96-customer-method';v.value=value;v.checked=value===selected;v.onchange=()=>{if(v.checked){selected=value;preferred=value;selection++;decoding=false;file.box.hidden=value!=='QR';file.box.style.display=value==='QR'?'grid':'none';if(value==='UPI'){chosen=null;decodedUPI='';file.i.value=''}notify(msg,'')}};l.append(v,txt('span',label));options.append(l)}
+   file.box.hidden=selected!=='QR';file.box.style.display=selected==='QR'?'grid':'none';
+   file.i.onchange=async()=>{const current=++selection;chosen=null;decodedUPI='';const f=file.i.files?.[0];if(!f){decoding=false;return}decoding=true;notify(msg,'Checking your QR image…');try{const {dataUrl,value}=await readQRFile(f);if(current!==selection||selected!=='QR')return;chosen=dataUrl;if(value){decodedUPI=value.upi;upi.i.value=value.upi;if(value.name&&!name.i.value)name.i.value=value.name;notify(msg,'QR image selected. UPI ID detected; confirm your name and the UPI ID before submitting.','success')}else{notify(msg,'QR image ready to upload. The QR could not be read automatically here. Enter the UPI ID shown in your payment app; the original QR image will be sent to the Owner for review.','success')}}catch(e){if(current===selection){file.i.value='';notify(msg,e.message,'error')}}finally{if(current===selection)decoding=false}};
+   const controls=actions(),submit=button('Submit Refund Details',()=>{const n=name.i.value.trim(),u=vpa(upi.i.value);if(decoding||!n||!validVpa(u)||(selected==='QR'&&!chosen)){notify(msg,'Enter your account holder name and UPI ID. If you selected QR, choose your QR image too.','error');return}if(selected==='QR'&&decodedUPI&&u!==decodedUPI){notify(msg,'Your UPI ID does not match the selected QR. Correct the ID or choose another image.','error');return}
+    const method=selected,qr=method==='QR'?chosen:null;run(submit,msg,()=>api('customer_submit_details',{tracking_id:id,token,method,recipient_name:n,recipient_upi_id:u,qr_image:qr}),()=>{body.replaceChildren(card('Refund details submitted'),txt('div','The Owner has received your details. Your refund is not yet complete.','so96-refund-alert success'));token='';})
    },'primary');controls.append(submit);
-   form.append(txt('p','Enter details belonging to you. Never share your UPI PIN, bank password or OTP.'),options,name.box,upi.box,file.box,controls,msg);body.append(form);
+   form.append(txt('p','Use your own payment account. Enter your name and UPI ID, or upload your UPI QR image. Never enter a UPI PIN, bank password or OTP.'),options,name.box,upi.box,file.box,controls,msg,txt('small','Refund form version V98.1'));body.append(form);
   }catch(e){token='';sendLink();body.prepend(txt('div',e.message+' Request a fresh verification link if needed.','so96-refund-alert error'))}
  };
  await show();
@@ -11412,8 +11478,8 @@ function mount(){
 }
 function init(){
  new MutationObserver(mount).observe(doc.body,{childList:true,subtree:true});mount();
- const url=new URL(location.href),id=url.searchParams.get('refund'),hash=new URLSearchParams(url.hash.slice(1)),token=hash.get('refund_token');
- if(isId(id)){if(token){url.hash='';history.replaceState({},'',url.pathname+url.search)}setTimeout(()=>W.so96CustomerRefund(id,isToken(token)?token:''),0);}
+ const url=new URL(location.href),id=url.searchParams.get('refund'),hash=new URLSearchParams(url.hash.slice(1)),token=W.so97TakeRefundToken?.()||hash.get('refund_token'),method=url.searchParams.get('refund_method');
+ if(isId(id)){if(hash.has('refund_token')){url.hash='';history.replaceState(history.state,'',url.pathname+url.search)}setTimeout(()=>W.so96CustomerRefund(id,isToken(token)?token:'',method),0);}
 }
 if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
@@ -11422,3 +11488,72 @@ if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once
 <style id="so94-ui">.so94-mark{display:inline-grid;place-items:center;position:absolute;right:10px;top:50%;transform:translateY(-50%);width:20px;height:20px;border-radius:50%;font-size:14px;font-weight:900;pointer-events:none}.so94-mark[data-valid="yes"]{color:#087b49;background:#dcfce7}.so94-mark[data-valid="no"]{color:#b42318;background:#fee4e2}.so94-input-wrap{position:relative;display:block;width:100%;min-width:0}.so94-input-wrap input{padding-right:38px!important}.so63-aadhaar-feedback[data-state="available"]{display:none!important}.soumik-notice{border-radius:16px!important;box-shadow:0 12px 36px #071b5733!important}.manual-decision{border-top:5px solid #1465f6!important}</style>
 <script id="so94-validation">(()=>{'use strict';const ids=new Set(['fullName','fatherName','motherName','mobile','oldMobile','newMobile','contactNumber','phone','email','newEmail','emailId','email_id','panNumber','existingPan','oldPan','voterNumber','epicNumber','pin','pinCode','aadhaarNumber']);function valid(e){const v=e.value.trim(),id=e.id;if(!v)return null;if(id==='aadhaarNumber'){const st=e.closest('label')?.querySelector('.so63-aadhaar-feedback')?.dataset.state;return st==='available'?true:st==='invalid'||st==='blocked'?false:null}if(/mobile|phone|contactNumber/i.test(id))return /^[6-9]\d{9}$/.test(v);if(/email/i.test(id))return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);if(/pan|voter|epic/i.test(id))return window.so95IdentityValid(id,v);if(/^pin/i.test(id))return /^[1-9]\d{5}$/.test(v);return v.length>=2&&/\p{L}/u.test(v)&&!/[0-9]/.test(v)}function paint(e){let m=e.parentElement.querySelector('.so94-mark');if(!m)return;const v=valid(e);m.hidden=v===null;m.dataset.valid=v?'yes':'no';m.textContent=v===null?'':v?'✓':'×';m.title=v?'Format valid only — not government verification':'Check format';m.setAttribute('aria-label',m.title);if(/pan|voter|epic/i.test(e.id)){const hint=e.parentElement.parentElement.querySelector('.so95-id-hint');if(hint){hint.textContent=v===null?'Enter the number printed on your card.':v?'Format valid — government verification not performed.':window.so95IdentityMessage(e.id);hint.dataset.valid=v===null?'':v?'yes':'no';}if(v===false)e.setAttribute('aria-invalid','true');else e.removeAttribute('aria-invalid');}}function scan(){for(const e of document.querySelectorAll('#app .formgrid input')){if(!ids.has(e.id)||e.dataset.so94Bound)continue;e.dataset.so94Bound='1';if(e.id==='aadhaarNumber'){const label=e.parentElement;const m=document.createElement('span');m.className='so94-mark';m.style.top='auto';m.style.bottom='18px';m.style.transform='none';label.style.position='relative';label.append(m);e.style.paddingRight='38px';const info=label.querySelector('.so63-aadhaar-feedback');if(info)new MutationObserver(()=>paint(e)).observe(info,{attributes:true,childList:true,subtree:true});}else{const w=document.createElement('span');w.className='so94-input-wrap';e.before(w);w.append(e);const m=document.createElement('span');m.className='so94-mark';w.append(m);}if(/pan|voter|epic/i.test(e.id)){e.autocomplete='off';e.spellcheck=false;e.setAttribute('autocapitalize','characters');const hint=document.createElement('small');hint.className='so95-id-hint';hint.id='so95-hint-'+e.id;e.parentElement.after(hint);e.setAttribute('aria-describedby',hint.id);e.addEventListener('input',()=>{e.value=e.value.toUpperCase();e.setCustomValidity('')});}e.addEventListener('input',()=>paint(e));e.addEventListener('blur',()=>paint(e));paint(e)}}new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});scan();})();</script>
 </html>
+
+<script id="so98-website-review-management">
+(()=>{
+ 'use strict';
+ const W=window,D=document;
+ const isOwner=()=>typeof admin!=='undefined'&&admin===true;
+ const node=(tag,text='',cls='')=>{const n=D.createElement(tag);n.textContent=text;n.className=cls;return n};
+ const btn=(label,handler,cls='')=>{const b=node('button',label,cls);b.type='button';b.onclick=handler;return b};
+ const reviewApi=async(action,id=null)=>{
+  if(!isOwner())throw Error('Owner login required.');
+  W.soumikSupabaseReady?.();
+  const db=W.soumikSupabase;if(!db)throw Error('Review service connection unavailable.');
+  const {data,error}=await db.rpc('so98_manage_website_reviews',{p_action:action,p_id:id});
+  if(error||data?.success!==true)throw Error(error?.code==='42501'?'Owner login and MFA required.':'Review action could not be confirmed. Refresh and try again.');
+  return data;
+ };
+ W.so98ManageReviews=async function(){
+  if(!isOwner())return;
+  const old=D.querySelector('dialog.so98-review-dialog');if(old){old.close();old.remove()}
+  const d=node('dialog','','so96-refund-dialog so98-review-dialog');
+  const heading=node('header','','so96-refund-header'),title=node('h2','Website Reviews');
+  const x=btn('×',()=>d.close());x.setAttribute('aria-label','Close');
+  heading.append(title,x);const body=node('div','','so96-refund-body');d.append(heading,body);D.body.append(d);
+  d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
+  let seq=0;
+  const render=async()=>{
+   const current=++seq;body.replaceChildren(node('p','Loading reviews…','so96-refund-alert'));
+   try{
+    const result=await reviewApi('list');if(!body.isConnected||current!==seq)return;
+    const rows=Array.isArray(result.reviews)?result.reviews:[];
+    const pending=rows.filter(r=>!r.is_published).length;
+    const overview=node('section','','so96-refund-card');
+    overview.append(node('h3',pending+' pending review'+(pending===1?'':'s')),node('p','Publish genuine feedback to display it publicly. Hide reviews that contain private information or spam.'));
+    const controls=node('div','','so96-refund-actions');
+    controls.append(btn('Refresh',()=>render()));overview.append(controls);
+    body.replaceChildren(overview);
+    if(!rows.length)body.append(node('p','No customer reviews yet.','so96-refund-alert'));
+    for(const r of rows){
+     const card=node('section','','so96-refund-card');
+     const status=node('span',r.is_published?'Published':'Pending / hidden','so96-refund-status');
+     const name=node('h3',String(r.reviewer||'Customer'));
+     const rating=Number(r.rating);
+     const stars=Number.isInteger(rating)&&rating>=1&&rating<=5?'★'.repeat(rating)+'☆'.repeat(5-rating):'Rating unavailable';
+     const date=new Date(r.created_at);
+     card.append(status,name,node('p',stars),node('p',String(r.review||'')),node('small',Number.isFinite(date.getTime())?date.toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}):'—'));
+     const actions=node('div','','so96-refund-actions');
+     const action=btn(r.is_published?'Hide review':'Publish review',async()=>{
+      if(action.disabled)return;action.disabled=true;action.textContent='Please wait…';
+      try{await reviewApi(r.is_published?'hide':'publish',r.id);await render();W.soumikLoadPublicReviews?.();}
+      catch(e){action.disabled=false;action.textContent=r.is_published?'Hide review':'Publish review';card.append(node('p',e.message,'so96-refund-alert error'));}
+     },r.is_published?'':'primary');
+     actions.append(action);card.append(actions);body.append(card);
+    }
+   }catch(e){if(body.isConnected&&current===seq)body.replaceChildren(node('p',e.message,'so96-refund-alert error'))}
+  };
+  await render();
+ };
+ const mount=()=>{
+  if(!isOwner())return;
+  const sidebar=D.querySelector('.so28-sidebar');
+  if(!sidebar||sidebar.querySelector('[data-so98-review]'))return;
+  const b=btn('★ Review Management',W.so98ManageReviews);b.dataset.so98Review='1';
+  const refund=sidebar.querySelector('[data-so96-refund]');
+  if(refund)refund.after(b);else sidebar.append(b);
+ };
+ if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',()=>{new MutationObserver(mount).observe(D.body,{childList:true,subtree:true});mount()},{once:true});
+ else{new MutationObserver(mount).observe(D.body,{childList:true,subtree:true});mount()}
+})();
+</script>
