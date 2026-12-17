@@ -2330,7 +2330,7 @@ const id=encodeURIComponent(a.id),status=String(a.status||'Submitted'),payment=S
 const paid=payment==='PAID'||payment==='CASH_CONFIRMED';
 if(window.so72OwnerTestComplete?.(a))return window.so72TestCard(a);
 if(so67Cancelled(a))return `<article class="soumik-owner-app-card"><div><strong>${esc(a.id)}</strong><p>${esc(a.fullName||'—')} · Cancelled — Locked</p></div><button class="btn mini red" onclick="so52DeleteConfirm(decodeURIComponent('${id}'))">🗑 Delete</button></article>`;
-return `<article class="soumik-owner-app-card"><div class="soumik-owner-app-info"><div class="soumik-owner-app-fields"><div><small>TRACKING ID</small><strong class="soumik-owner-track">${esc(a.id)}</strong><button class="btn mini outline" type="button" onclick="so60CopyTracking(decodeURIComponent('${id}'),this)">📋 Copy ID</button></div><div><small>SERVICE</small><b>${esc(SERVICES[a.type]?.name||a.type||'—')}</b></div><div><small>APPLICANT</small><b>${esc(a.fullName||'—')}</b></div><div><small>DATE</small><b>${esc(String(a.date||'').slice(0,10)||'—')}</b></div><div><small>STATUS</small><span class="pill ${esc(status.replace(/ /g,'-'))}">${esc(status)}</span></div></div><button type="button" class="btn mini so64-app-message" onclick="soumikOpenReferenceEditor(decodeURIComponent('${id}'))">🔔 Write Message / Notification</button><p class="soumik-owner-payline">${payment.startsWith('CASH')?'💵 Cash Payment':'💳 Online Payment'} — ${esc(payment)}</p><div class="soumik-owner-receiptbox"><b>PAYMENT RECEIPT</b><div class="soumik-owner-action-grid"><button class="btn green mini" onclick="openReceipt(decodeURIComponent('${id}'))">📄 Receipt / PDF</button><button class="btn mini" onclick="soumikOwnerPaymentShare('${id}','email')">✉️ Email Receipt Details</button><button class="btn outline mini" onclick="soumikOwnerPaymentShare('${id}','whatsapp')">🟢 WhatsApp Receipt Details</button><button class="btn outline mini" onclick="openReceipt(decodeURIComponent('${id}'))">📤 View / Share PDF</button><button class="btn green mini so60-wa-pdf" type="button" onclick="so60ShareReceiptWhatsApp(decodeURIComponent('${id}'))">📎 Share PDF via WhatsApp</button></div></div></div><div class="soumik-owner-app-actions"><button class="btn mini" onclick="openReceipt(decodeURIComponent('${id}'))">📄 View / PDF</button><button class="btn mini outline" onclick="soumikShareUpdate(decodeURIComponent('${id}'),'whatsapp')">🟢 WhatsApp Status</button><button class="btn mini so60-wa-pdf" type="button" onclick="so60ShareReceiptWhatsApp(decodeURIComponent('${id}'))">📎 Share Paid PDF</button><button class="btn mini outline" onclick="soumikShareUpdate(decodeURIComponent('${id}'),'email')">✉️ Email Status</button><label class="soumik-owner-status-label">⚙ Update status<select id="status_${esc(a.id)}" onchange="soumikInstantStatus(this,decodeURIComponent('${id}'))" aria-label="Update application status for ${esc(a.id)}">${ADMIN_STATUSES.map(st=>`<option value="${esc(st)}" ${status===st?'selected':''}>${statusIcon(st)} ${esc(st)}</option>`).join('')}</select></label><span class="soumik-status-save-hint">✓ Selecting a status saves automatically</span><button class="btn mini outline" onclick="soumikShowHistory(decodeURIComponent('${id}'))">🕒 Timeline</button><button class="btn mini outline" onclick="soumikOwnerEditApplication(decodeURIComponent('${id}'))">✏️ Edit</button><button class="btn mini outline" onclick="soumikShowPayment(decodeURIComponent('${id}'))">💳 Payment</button><button class="btn mini so52-delete-action" onclick="so52DeleteConfirm(decodeURIComponent('${id}'))">🗑 Delete</button><button class="btn mini" onclick="soumikOpenReferenceEditor(decodeURIComponent('${id}'))">📨 Reference / Message</button><details class="soumik-owner-more"><summary>📂 More Actions</summary><button class="btn mini outline" onclick="adminPdfSlots(decodeURIComponent('${id}'))">📄 3 PDFs</button><button class="btn mini outline" onclick="soumikShowPayment(decodeURIComponent('${id}'))">💳 View Payment</button><button class="btn mini outline" onclick="so60CopyTracking(decodeURIComponent('${id}'),this)">📋 Copy Tracking ID</button><button class="btn mini outline" onclick="window.print()">🖨 Print / Save PDF</button></details></div></article>`;
+return `<article class="soumik-owner-app-card"><div class="soumik-owner-app-info"><div class="soumik-owner-app-fields"><div><small>TRACKING ID</small><strong class="soumik-owner-track">${esc(a.id)}</strong><button class="btn mini outline" type="button" onclick="so60CopyTracking(decodeURIComponent('${id}'),this)">📋 Copy ID</button></div><div><small>SERVICE</small><b>${esc(SERVICES[a.type]?.name||a.type||'—')}</b></div><div><small>APPLICANT</small><b>${esc(a.fullName||'—')}</b></div><div><small>DATE</small><b>${esc(String(a.date||'').slice(0,10)||'—')}</b></div><div><small>STATUS</small><span class="pill ${esc(status.replace(/ /g,'-'))}">${esc(status)}</span></div></div><button type="button" class="btn mini so64-app-message" onclick="soumikOpenReferenceEditor(decodeURIComponent('${id}'))">🔔 Write Message / Notification</button><p class="soumik-owner-payline">${payment.startsWith('CASH')?'💵 Cash Payment':'💳 Online Payment'} — ${esc(payment)}</p><div class="soumik-owner-receiptbox"><b>PAYMENT RECEIPT</b><div class="soumik-owner-action-grid"><button class="btn green mini" onclick="openReceipt(decodeURIComponent('${id}'))">📄 Receipt / PDF</button><button class="btn mini" onclick="soumikOwnerPaymentShare('${id}','email')">✉️ Email Receipt Details</button><button class="btn outline mini" onclick="soumikOwnerPaymentShare('${id}','whatsapp')">🟢 WhatsApp Receipt Details</button><button class="btn outline mini" onclick="openReceipt(decodeURIComponent('${id}'))">📤 View / Share PDF</button><button class="btn green mini so60-wa-pdf" type="button" onclick="so60ShareReceiptWhatsApp(decodeURIComponent('${id}'))">📎 Share PDF via WhatsApp</button></div></div></div><div class="soumik-owner-app-actions"><button class="btn mini" onclick="openReceipt(decodeURIComponent('${id}'))">📄 View / PDF</button><button class="btn mini outline" onclick="soumikShareUpdate(decodeURIComponent('${id}'),'whatsapp')">🟢 WhatsApp Status</button><button class="btn mini so60-wa-pdf" type="button" onclick="so60ShareReceiptWhatsApp(decodeURIComponent('${id}'))">📎 Share Paid PDF</button><button class="btn mini outline" onclick="soumikShareUpdate(decodeURIComponent('${id}'),'email')">✉️ Email Status</button><label class="soumik-owner-status-label">⚙ Update status<select id="status_${esc(a.id)}" onchange="soumikInstantStatus(this,decodeURIComponent('${id}'))" aria-label="Update application status for ${esc(a.id)}">${ADMIN_STATUSES.map(st=>`<option value="${esc(st)}" ${status===st?'selected':''} ${st==='Payment Pending'&&paid?'disabled':''}>${statusIcon(st)} ${esc(st)}${st==='Payment Pending'&&paid?' — payment already confirmed':''}</option>`).join('')}</select></label><span class="soumik-status-save-hint">✓ Selecting a status saves automatically</span><button class="btn mini outline" onclick="soumikShowHistory(decodeURIComponent('${id}'))">🕒 Timeline</button><button class="btn mini outline" onclick="soumikOwnerEditApplication(decodeURIComponent('${id}'))">✏️ Edit</button><button class="btn mini outline" onclick="soumikShowPayment(decodeURIComponent('${id}'))">💳 Payment</button><button class="btn mini so52-delete-action" onclick="so52DeleteConfirm(decodeURIComponent('${id}'))">🗑 Delete</button><button class="btn mini" onclick="soumikOpenReferenceEditor(decodeURIComponent('${id}'))">📨 Reference / Message</button><details class="soumik-owner-more"><summary>📂 More Actions</summary><button class="btn mini outline" onclick="adminPdfSlots(decodeURIComponent('${id}'))">📄 3 PDFs</button><button class="btn mini outline" onclick="soumikShowPayment(decodeURIComponent('${id}'))">💳 View Payment</button><button class="btn mini outline" onclick="so60CopyTracking(decodeURIComponent('${id}'),this)">📋 Copy Tracking ID</button><button class="btn mini outline" onclick="window.print()">🖨 Print / Save PDF</button></details></div></article>`;
 }).join(''):'<div class="panel">No applications found for the selected filter.</div>'}</div>`;
 return (function originalCustomerTable(){
 return `<div class="tablewrap soumik-app-cards"><table><thead><tr><th>Tracking ID</th><th>Service</th><th>Name</th><th>Date</th><th>Status</th><th>Action</th></tr></thead><tbody>${arr.length?arr.map(a=>`<tr><td><div class="soumik-tracking-id-cell"><b>${esc(a.id)}</b><button type="button" class="soumik-copy-tracking" data-copy-tracking="${esc(a.id)}" aria-label="Copy tracking ID ${esc(a.id)}" title="Copy tracking ID">📋 Copy ID</button><span class="soumik-payment-status-chip" aria-label="Payment status">${esc((a.paymentMethod==='Cash'||String(a.paymentStatus||'').startsWith('CASH_'))?'💵 Cash Payment':(a.paymentMethod==='Online'||a.paymentStatus==='PAID')?'💳 Online Payment':'Payment')} — ${esc(a.paymentStatus||'PENDING')}</span></div></td><td>${esc(SERVICES[a.type]?.name||a.type)}
@@ -2357,7 +2357,7 @@ ${voter&&!voterMobile?field("Mother's Name",'motherName'):''}
 ${panContact||voterMobile?'':field('Date of Birth','dob',true,'date')}
 ${panContact||voterMobile?'':`<label class="field">Gender<select id="gender"><option>Male</option><option>Female</option><option>Other</option></select></label>`}
 ${field('Aadhaar Number','aadhaarNumber',true)}
-${panContact?`<label class="field">PAN Card Number<input id="oldPan" type="text" required maxlength="10" minlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCDE1234F" value="${esc(draft.oldPan||'')}" oninput="formatPanInput(this)"><small class="muted">Format: 5 capital letters + 4 numbers + 1 capital letter</small></label>`:service==='pancorrection'?field('Existing PAN Number (if available)','oldPan'):''}
+${panContact?`<label class="field">PAN Card Number<input id="oldPan" type="text" required maxlength="10" minlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Enter PAN number" value="${esc(draft.oldPan||'')}" oninput="formatPanInput(this)"><small class="muted">Individual PAN: 10 characters; fourth character must be P</small></label>`:service==='pancorrection'?field('Existing PAN Number (if available)','oldPan'):''}
 ${panContact?field('Old Mobile Number (Optional)','oldMobile',false,'tel'):''}
 ${voterMobile?field('Existing EPIC / Voter Card Number','epicNumber',true):''}
 ${field(panContact||voterMobile?'New Mobile Number to Link':'Mobile Number','mobile',true,'tel')}
@@ -2392,16 +2392,8 @@ function digitsOnly(value,limit){
 return String(value||'').replace(/\D/g,'').slice(0,limit)}
 
 function formatPanInput(input){
-const raw=String(input.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
-let result='';
-for(let i=0;i<raw.length&&result.length<10;i++){
-const ch=raw[i],pos=result.length;
-if(pos<5){if(/[A-Z]/.test(ch))result+=ch}
-else if(pos<9){if(/[0-9]/.test(ch))result+=ch}
-else if(/[A-Z]/.test(ch))result+=ch;
-}
-input.value=result;
-input.setCustomValidity('');
+ input.value=String(input.value||'').toUpperCase();
+ input.setCustomValidity('');
 }
 
 function formatAadhaar(value){
@@ -2417,8 +2409,15 @@ mobile.setCustomValidity('Mobile number must contain exactly 10 digits');
 mobile.reportValidity();
 mobile.setCustomValidity('');
 return false}
-const panField=document.getElementById('oldPan');
-if(panField&&service==='pancontact'&&!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(panField.value.trim().toUpperCase())){panField.setCustomValidity('Enter a valid 10-character PAN number');panField.reportValidity();panField.setCustomValidity('');return false}
+for(const id of ['oldPan','panNumber','existingPan','epicNumber','voterNumber']){
+ const field=document.getElementById(id);if(!field)continue;
+ field.value=field.value.trim().toUpperCase();
+ if(!field.value&&!field.required)continue;
+ if(!window.so95IdentityValid(id,field.value)){
+  field.setCustomValidity(window.so95IdentityMessage(id));
+  field.reportValidity();field.focus();field.setCustomValidity('');return false;
+ }
+}
 if(aadhaar&&digitsOnly(aadhaar.value,20).length!==12){
 aadhaar.setCustomValidity('Aadhaar number must contain exactly 12 digits');
 aadhaar.reportValidity();
@@ -2877,6 +2876,9 @@ async function adminSet(id,status){
  if(!admin)return alert('Admin permission required');
  const a=state.applications.find(x=>x.id===id);
  if(!a||!ADMIN_STATUSES.includes(status))return;
+ if(status==='Payment Pending'&&window.so61IsVerifiedPaid?.(a)===true){
+  window.soumikNotify?.('Payment has already been verified. Payment Pending is not available for this application.','warning');return;
+ }
  if(status==='Objection'){showObjectionEditor(id);return;}
  if(window.so61IsVerifiedPaid?.(a)!==true)return alert('Payment has not been confirmed on the server. This record belongs in Payment Queue.');
  const old=a.status;a.status=status;
@@ -5774,7 +5776,7 @@ button,.btn{min-height:44px;touch-action:manipulation}
  state.users=[owner];session=owner.id;admin=true;}
  window.soumikLoadData=async()=>{await loadAll();return true;};
  window.soumikCloudSaveAll=async(items)=>{if(!admin)return;const rows=(items||[]).filter(a=>!so67Cancelled(a)).map(a=>({tracking_id:a.id,owner_id:session,payload:cleanApp(a),status:a.status||'Submitted'}));if(!rows.length)return;const {error}=await client.from('applications').upsert(rows,{onConflict:'tracking_id'});if(error)throw error;};
- window.soumikCloudInsertApplication=async(a,uploadToken)=>{const payload=cleanApp(a);if(!/^(?:SO-[A-F0-9]{32}|(?:PAN|VOT|AAD|PDL|APP)[A-Z2-7]{12}|(?:PAN|VOT|AAD|RAT|OTH)-[0-9]{2}[A-Z][0-9][A-Z][0-9])$/.test(a.id))throw Error('Invalid secure tracking ID');const {data,error}=await client.functions.invoke('soumik-submit-application',{body:{payload,upload_token:uploadToken}});if(error){let detail='';try{const response=error.context;const body=await response.clone().json();if(typeof body.error==='string')detail=body.error.slice(0,300);if(response.status)detail='HTTP '+response.status+(detail?' — '+detail:'');}catch(_){}throw Error(detail||error.message||'Application submission failed');}if(data?.success!==true||data.tracking_id!==a.id||! /^[a-f0-9]{64}$/.test(data.checkout_token)||!Number.isSafeInteger(data.amount)||data.currency!=='INR')throw Error(data?.error||error?.message||'Application submission failed');window.so75CheckoutTokens.set(a.id,data.checkout_token);a.fee=data.amount/100;return {table:'applications',trackingId:a.id,amount:data.amount};};
+ window.soumikCloudInsertApplication=async(a,uploadToken)=>{const payload=cleanApp(a);if(!/^(?:SO-[A-F0-9]{32}|(?:PAN|VOT|AAD|PDL|APP)[A-Z2-7]{12}|(?:PAN|VOT|AAD|RAT|OTH)-[0-9]{2}[A-Z][0-9][A-Z][0-9])$/.test(a.id))throw Error('Invalid secure tracking ID');const {data,error}=await client.functions.invoke('soumik-submit-application',{body:{payload,upload_token:uploadToken}});if(error){let detail='',httpStatus=0,code='';try{const response=error.context;httpStatus=Number(response?.status)||0;const body=await response?.clone?.().json();if(typeof body?.error==='string')detail=body.error.slice(0,300);if(typeof body?.code==='string')code=body.code;}catch(_){}throw Object.assign(Error((httpStatus?'HTTP '+httpStatus:'Application submission failed')+(detail?' — '+detail:'')),{httpStatus,code,submitStage:'final'});}if(data?.success!==true||data.tracking_id!==a.id||! /^[a-f0-9]{64}$/.test(data.checkout_token)||!Number.isSafeInteger(data.amount)||data.amount<0||data.currency!=='INR')throw Object.assign(Error('Application confirmation could not be verified'),{submitStage:'final'});window.so75CheckoutTokens.set(a.id,data.checkout_token);a.fee=data.amount/100;return {table:'applications',trackingId:a.id,amount:data.amount};};
  window.soumikCloudTrack=async(id)=>{const {data,error}=await client.rpc('public_track_application',{p_tracking_id:id});if(error)throw error;return Array.isArray(data)?(data[0]||null):data;};
  window.soumikCloudUpdateStatus=async(a)=>{if(!admin)throw new Error('Owner permission required');const {data,error}=await client.rpc('so72_update_application_status',{p_tracking_id:a.id,p_status:a.status,p_note:a.adminNote||''});if(error||data?.success!==true)throw error||Error('Status not saved');if(data.changed)window.soumikNotify?.('Status saved; notification queued.','success');return data;};
 
@@ -6386,25 +6388,39 @@ if(typeof originalReceipt==='function')window.receiptPage=function(){
 };
 window.soumikShowPayment=id=>checkoutView(find(id));
 // Override the older cloud submit handler. Submit first; payment selection follows.
+const submittedDrafts=new WeakMap();
 window.submitApplication=async function(){
- if(busy.has('submit'))return;busy.add('submit');
+ if(busy.has('submit'))return;
+ const currentDraft=draft;
+ const earlier=submittedDrafts.get(currentDraft);
+ if(earlier?.state==='saved'){checkoutView(earlier.a);return;}
+ if(earlier?.state==='uncertain'){window.so95SubmitIssue(earlier.a.id,'uncertain');return;}
+ busy.add('submit');let a=null;
  try{
   const s=SERVICES[service];if(!s)throw Error('Service not found');
-  const details={...soumikSafeDetails({...draft,oldMobile:draft.oldMobile||'',fee:s.fee,paymentMethod:'',paymentStatus:'PENDING'}),...Object.fromEntries(Object.entries(draft).filter(([k,v])=>typeof v==='string'&&v.startsWith('data:')&&(['photo','signature','aadhaar','addressProof','dobProof','oldPanProof','correctionProof','relationVoter','relationSlip','document'].includes(k)||/^(reupload_|corrected_)/i.test(k))))};
-  const a={...details,id:window.so77NewId(service),type:service,fullName:draft.fullName||'',mobile:draft.mobile||draft.newMobile||'',status:'Submitted',adminNote:'',date:new Date().toISOString(),history:[{status:'Submitted',at:new Date().toISOString(),note:''}]};
+  const details={...soumikSafeDetails({...draft,oldMobile:draft.oldMobile||'',fee:s.fee,paymentMethod:'',paymentStatus:'PENDING'}),...Object.fromEntries(Object.entries(draft).filter(([k,v])=>typeof v==='string'&&v.startsWith('data:')&&(['photo','signature','aadhaar','aadhaarBack','addressProof','dobProof','oldPanProof','correctionProof','relationVoter','relationSlip','document'].includes(k)||/^(reupload_|corrected_)/i.test(k))))};
+  a={...details,id:window.so77NewId(service),type:service,fullName:draft.fullName||'',mobile:draft.mobile||draft.newMobile||'',status:'Submitted',adminNote:'',date:new Date().toISOString(),history:[{status:'Submitted',at:new Date().toISOString(),note:''}]};
   if(!a.fullName||!a.mobile)throw Error('নাম এবং মোবাইল নম্বর পূরণ করুন।');
   const client=getClient();if(!client)throw Error('Supabase SDK load হয়নি। আবেদন সংরক্ষণ হয়নি।');
   const result=await window.soumikCloudInsertApplication(a);
   if(result?.skipped)throw Error('এই সার্ভিসের Cloud database mapping নেই।');
   a._cloudSaved=true;a._dbtable=result.table;if(Number.isSafeInteger(result.amount))a.fee=result.amount/100;
-  state.applications.unshift(a);save();trackQuery=a.id;
-   try{await window.so74PendingPdf(a.id)}catch(e){window.soumikNotify?.('Application saved. Use Download Pending PDF on the payment page.','warning');}
-   checkoutView(a);
-  // Keep a direct download button and also attempt the original automatic PDF download.
-  // Some mobile browsers block automatic downloads; the manual download remains available.
-  // V57: Final Application PDF is provided only after confirmed payment.
+  submittedDrafts.set(currentDraft,{state:'saved',a});
+  state.applications=state.applications.filter(x=>String(x.id)!==String(a.id));
+  state.applications.unshift(a);trackQuery=a.id;
+  // The Edge Function already persisted the record. Never bulk-upsert it from the browser.
+  // Open checkout immediately; the user can download the pending PDF there.
+  checkoutView(a);
   notify('Application submitted: '+a.id);
- }catch(e){if(e?.code==='SO63_DUPLICATE'){step=0;goStep();window.so63ShowDuplicate?.();}else{console.error('Application submit:',e);window.so52ApplicationHelp?.('আবেদন Submit হয়নি: '+(e.message||String(e)))}}finally{busy.delete('submit')}
+ }catch(e){
+  if(submittedDrafts.get(currentDraft)?.state==='saved'){window.so95SubmitIssue(a.id,'saved');}
+  else if(e?.code==='SO63_DUPLICATE'){step=0;goStep();window.so63ShowDuplicate?.();}
+  else if(a&&e?.submitStage==='final'){
+   // A failed or ambiguous confirmation is not proof that no row exists. Don't issue a fresh ID on repeated clicks.
+   submittedDrafts.set(currentDraft,{state:'uncertain',a});
+   window.so95SubmitIssue(a.id,e.httpStatus===409?'conflict':'uncertain');
+  }else{window.so95SubmitIssue(a?.id||'','upload');}
+ }finally{busy.delete('submit')}
 };
 // Remove the old pre-submit UPI/Bank form; preserve the rest of the original form.
 if(typeof window.paymentBody==='function')window.paymentBody=function(s){return `<section class="soumik-payment"><div class="soumik-pay-head"><span>📄 Submit Application</span><strong>₹${Number(s.fee).toFixed(2)}</strong></div><p>Submit your application to receive your tracking ID and continue to secure payment.</p></section>`};
@@ -6919,10 +6935,12 @@ async function uploadDocs(a){
  }
  const start=await call('start',JSON.stringify({tracking_id:a.id,service:a.type}));
  const token=start.upload_token;if(!/^[a-f0-9]{64}$/.test(token))throw Error('Invalid upload session');
+ let completed=0;
  for(const [key,blob] of files){
+  window.so95Progress?.('Uploading documents ('+(completed+1)+' of '+files.length+')…');
   let r;try{r=await call('upload',blob,token,key,blob.type);}catch(err){for(let attempt=0;attempt<8;attempt++){await new Promise(resolve=>setTimeout(resolve,8000));try{const status=await call('status',undefined,token);const doc=(status.documents||[]).find(d=>d.document_key===key&&d.upload_status==='UPLOADED'&&Number(d.size_bytes)===blob.size&&d.mime_type===blob.type);if(doc){r={reference:'storage:'+doc.storage_path};break;}}catch(_){}}if(!r)throw Error('Upload could not be verified. Please submit again with a new upload session.');}
   if(typeof r.reference!=='string'||!r.reference.startsWith('storage:'+a.id+'/'))throw Error('Invalid upload response: '+key);
-  copy[key]=r.reference;
+  copy[key]=r.reference;completed++;
  }
  return {copy,token};
 }
@@ -6932,7 +6950,8 @@ if(typeof oldInsert==='function')window.soumikCloudInsertApplication=async funct
  await window.so63BeforeUpload?.(a);
  const {copy:prepared,token}=await uploadDocs(a);
  let result;
- try{result=await oldInsert(prepared,token)}catch(e){if(String(e?.code)==='23505'&&String(e?.message||'').includes('so63_unique_service_aadhaar'))throw window.so63DuplicateError();throw e;}
+ if(typeof window.so95Progress==='function')window.so95Progress('Saving application securely…');
+ try{result=await oldInsert(prepared,token)}catch(e){if(String(e?.code)==='23505'&&String(e?.message||'').includes('so63_unique_service_aadhaar'))throw window.so63DuplicateError();throw Object.assign(e instanceof Error?e:Error('Submission confirmation unavailable'),{submitStage:'final'});}
  for(const key of Object.keys(prepared))if(typeof prepared[key]==='string'&&prepared[key].startsWith('storage:')){
   // Keep image data for immediate application PDF; the database has storage paths.
   if((key==='photo'||key==='signature')&&typeof a[key]==='string'&&a[key].startsWith('data:image/'))continue;
@@ -8301,10 +8320,9 @@ decorateAll();
     const {data,error:fnError}=await client.functions.invoke('owner-application-actions',{
       body:{action:'delete',tracking_id:id,confirmation:field.value.trim()}
     });
-    if(fnError){let msg=fnError.message||'Server action failed';try{
-      const details=await fnError.context?.clone?.().json();msg=details?.error||msg;
-    }catch(_){}throw Error(msg)}
-    if(!data?.success||data.action!=='delete'||String(data.tracking_id)!==String(id)||data.permanently_deleted!==true)throw Error('Server has not confirmed permanent deletion. Install the V62 SQL and Edge Function.');
+    if(fnError){let status=0;try{status=Number(fnError.context?.status)||0;}catch(_){}
+      throw Error((status?'HTTP '+status+' — ':'')+'The server could not confirm deletion. No application was removed by this screen. Check the owner-application-actions logs.');}
+    if(!data?.success||data.action!=='delete'||String(data.tracking_id)!==String(id)||data.permanently_deleted!==true)throw Error('Server has not confirmed permanent deletion. Verify the owner-application-actions response before retrying.');
    }catch(e){busy=false;field.disabled=false;cancel.disabled=false;del.disabled=!matches();del.textContent='Permanently Delete';error.textContent='Delete failed: '+(e.message||String(e));return;}
    // Refresh after server confirms; never pretend a failed database delete succeeded.
    const removeLocal=()=>{state.applications=state.applications.filter(x=>String(x.id)!==String(id));};
@@ -8382,7 +8400,22 @@ const modalSelector='#soControl,#ownerModal,#soumikStudioOverlay,#soumikProfileD
 let lastScroll='';
 const lock=()=>{const open=Array.from(document.querySelectorAll(modalSelector)).some(el=>el.getClientRects().length>0);if(open){if(!document.body.classList.contains('so-modal-open')){lastScroll=document.body.style.overflow;document.body.classList.add('so-modal-open');document.body.style.overflow='hidden'}}else if(document.body.classList.contains('so-modal-open')){document.body.classList.remove('so-modal-open');document.body.style.overflow=lastScroll}};
 new MutationObserver(lock).observe(document.body,{childList:true,subtree:true});lock();
-window.soumikInstantStatus=async function(select,id){if(select.disabled||!admin)return;const a=state.applications.find(x=>String(x.id)===String(id));if(!a)return;const old=String(a.status||'Submitted'),status=select.value;if(!status||status===old||so67Cancelled(a)){select.value=old;return;}if(status==='Cancelled'&&!confirm('Cancel this application? This cannot be undone.')){select.value=old;return;}select.disabled=true;select.style.opacity='.65';try{await window.adminSet(id,status);if(select.isConnected){const current=state.applications.find(x=>String(x.id)===String(id));select.value=String(current?.status||old);select.dataset.saved=select.value;}}catch(err){select.value=old;alert(err.message||'Could not save status')}finally{if(select.isConnected){select.disabled=false;select.style.opacity=''}}};
+window.soumikInstantStatus=async function(select,id){
+ if(select.disabled||!admin)return;
+ const a=state.applications.find(x=>String(x.id)===String(id));if(!a)return;
+ const old=String(a.status||'Submitted'),status=select.value;
+ if(!status||status===old||so67Cancelled(a)){select.value=old;return;}
+ if(status==='Payment Pending'&&window.so61IsVerifiedPaid?.(a)===true){
+  select.value=old;window.soumikNotify?.('Payment already confirmed. Use the payment refund workflow if necessary.','warning');return;
+ }
+ select.disabled=true;select.style.opacity='.65';
+ try{
+  if(status==='Cancelled'&&!await window.so95ConfirmCancellation(a)){select.value=old;return;}
+  await window.adminSet(id,status);
+  if(select.isConnected){const current=state.applications.find(x=>String(x.id)===String(id));select.value=String(current?.status||old);select.dataset.saved=select.value;}
+ }catch(err){select.value=old;alert(err.message||'Could not save status');}
+ finally{if(select.isConnected){select.disabled=false;select.style.opacity='';}}
+};
 // The registration ID is validated on the server during signup; a client-side green indicator alone cannot authorize an account.
 })();
 </script>
@@ -11087,6 +11120,75 @@ new MutationObserver(mount).observe(document.body,{childList:true,subtree:true})
 #soMaintenancePublic section.so84-maint{width:min(1100px,100%)!important;max-width:1100px!important;max-height:none!important;background:transparent!important;box-shadow:none!important;border:0!important;padding:16px!important;text-align:center;color:#102663}
 .so84-maint header{font-size:clamp(24px,4vw,48px);font-weight:900;letter-spacing:.02em}.so84-maint em{color:#ed7900;font-style:normal}.so84-maint header small{display:block;font-size:clamp(12px,1.6vw,20px);letter-spacing:.14em;font-weight:600}.so84-art{display:block;width:min(680px,100%);max-height:34vh;object-fit:contain;margin:12px auto;mix-blend-mode:multiply}.so84-maint .so-maint-scene{display:none!important}#soMaintenancePublic .so84-maint h1{font-size:clamp(28px,4.4vw,56px)!important;line-height:1.1;margin:12px 0!important}.so84-maint p{font-size:clamp(15px,2vw,21px);line-height:1.5;color:#233b6a}.so84-features{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px auto}.so84-features span{padding:14px 8px;background:#ffffffb8;border:1px solid white;border-radius:16px;box-shadow:0 8px 20px #204b9418;color:#1265de;font-size:32px}.so84-features b{display:block;font-size:14px;color:#102663}.so84-note{border:1px solid #f6a72a;border-radius:24px;padding:10px 16px;display:inline-block;background:#fff7ec}.so84-maint button{display:block;margin:18px auto 0!important;background:linear-gradient(135deg,#ff9d00,#f34c00)!important;color:white!important;border:0!important;border-radius:30px!important;padding:14px 38px!important;font-size:18px!important;font-weight:800!important}.so28-sidebar>.so28-logout{margin-top:12px!important;flex-shrink:0!important}.so28-sidebar{justify-content:flex-start!important}.so-otp-transition{background:#071b57!important}@media(max-width:600px){.so84-features{grid-template-columns:repeat(2,1fr)}.so84-art{max-height:none}.so84-maint header{font-size:24px}}
 </style>
+<!-- SOUMIK ONLINE V95: secure checkout handoff, identity format and owner UX -->
+<style id="so95-ui">
+.so95-cancel{width:min(480px,calc(100vw - 28px));box-sizing:border-box;border:1px solid #f7d6d6;border-radius:24px;padding:28px;color:#17243a;background:#fff;box-shadow:0 28px 90px #17243a55;font-family:inherit;max-height:calc(100dvh - 28px);overflow:auto}
+.so95-cancel::backdrop{background:#111d34ad;backdrop-filter:blur(4px)}
+.so95-cancel-icon{width:58px;height:58px;border-radius:18px;background:#fff0f0;color:#b42318;display:grid;place-items:center;font-size:30px;font-weight:900;margin-bottom:16px}
+.so95-cancel h2{font-size:25px;letter-spacing:-.025em;color:#1c2840;margin:0 0 8px}
+.so95-cancel p{margin:0 0 16px;line-height:1.55;color:#526078;font-size:14px}
+.so95-cancel-info{border:1px solid #e4e9f0;border-radius:12px;padding:12px 14px;margin:16px 0;display:grid;gap:5px;background:#f8fafc;font-size:13px;overflow-wrap:anywhere}
+.so95-cancel-info strong{color:#253c59;font-size:15px}.so95-cancel .so95-warning{background:#fff5e8;border:1px solid #fed7aa;color:#8a4314;border-radius:12px;padding:12px;font-size:13px}
+.so95-cancel-actions{display:grid;grid-template-columns:1fr 1.25fr;gap:10px;margin-top:20px}
+.so95-cancel-actions button{font:inherit;font-size:14px;font-weight:800;cursor:pointer;min-height:48px;padding:10px;border-radius:12px;border:1px solid #d8e0e9;background:#fff;color:#263c57}
+.so95-cancel-actions button.so95-danger{background:#b42318;color:#fff;border-color:#b42318;box-shadow:0 6px 12px #b423182b}
+.so95-cancel-actions button:focus-visible{outline:3px solid #3178e5;outline-offset:3px}
+.so95-id-hint{display:block;font-size:12px;line-height:1.4;color:#64748b;margin-top:5px;font-weight:600}
+.so95-id-hint[data-valid=yes]{color:#087b49}.so95-id-hint[data-valid=no]{color:#b42318}
+.so94-mark[hidden]{display:none!important}
+.so95-submit-issue{padding:16px 18px;background:#fff8eb;color:#75420c;border:1px solid #f6d49c;border-radius:14px;max-width:900px;margin:12px auto;line-height:1.55;overflow-wrap:anywhere}
+.so95-submit-issue h3{margin:0 0 6px;color:#75420c}.so95-submit-issue p{margin:6px 0}.so95-submit-issue .actions{margin-top:12px}
+@media(max-width:480px){.so95-cancel{padding:20px}.so95-cancel-actions{grid-template-columns:1fr}.so95-cancel h2{font-size:22px}}
+</style>
+<script id="so95-repair">
+(function(){'use strict';
+window.so95IdentityValid=(id,value)=>{
+ const v=String(value||'').trim().toUpperCase();
+ if(/pan/i.test(id))return /^[A-Z]{3}P[A-Z]\d{4}[A-Z]$/.test(v)&&v.slice(5,9)!=='0000';
+ if(/voter|epic/i.test(id))return /^[A-Z]{3}\d{7}$/.test(v);
+ return false;
+};
+window.so95IdentityMessage=id=>/pan/i.test(id)?'Enter the 10-character individual PAN: the fourth character is P.':'Enter the 10-character EPIC number: 3 letters and 7 digits. Older EPIC formats may require support.';
+window.so95Progress=message=>{const node=document.querySelector('.soumik-submit-progress-card strong');if(node)node.textContent=message;};
+window.so95SubmitIssue=(id,kind)=>{
+ const root=document.getElementById('app');if(!root)return;root.querySelector('.so95-submit-issue')?.remove();
+ const box=document.createElement('section');box.className='so95-submit-issue';box.setAttribute('role','alert');
+ const h=document.createElement('h3'),p=document.createElement('p'),ref=document.createElement('p');
+ h.textContent=kind==='upload'?'Application not confirmed':kind==='saved'?'Application saved — checkout not displayed':kind==='conflict'?'Application conflict (HTTP 409)':'Application confirmation unavailable';
+ p.textContent=kind==='upload'?'Document upload or form preparation could not be completed. Check your documents and connection, then try again.':kind==='saved'?'The server saved your application. Use the same Submit button to open checkout again. Do not create another application.':'The server has not confirmed this submission. An application may already exist. Do not pay or submit a second application until the reference is checked.';
+ if(id)ref.textContent='Attempt reference: '+id;
+ box.append(h,p,ref);
+ if(kind!=='upload'&&kind!=='saved'){
+  const actions=document.createElement('div');actions.className='actions';
+  const track=document.createElement('button');track.className='btn outline';track.type='button';track.textContent='Track application';track.onclick=()=>{window.go?.('tracking');const input=document.getElementById('trackInput');if(input)input.value=id;};
+  const help=document.createElement('button');help.className='btn outline';help.type='button';help.textContent='Contact support';help.onclick=()=>{window.so52ApplicationHelp?.('Please check whether this attempt was saved. Do not share Aadhaar numbers or OTPs.');const f=document.getElementById('so52-help-id');if(f)f.value=id;};
+  actions.append(track,help);box.append(actions);
+ }
+ root.prepend(box);box.scrollIntoView({block:'center',behavior:'instant'});
+};
+window.so95ConfirmCancellation=a=>new Promise(resolve=>{
+ if(document.querySelector('dialog.so95-cancel[open]')){resolve(false);return;}
+ const d=document.createElement('dialog');d.className='so95-cancel';d.setAttribute('aria-labelledby','so95-cancel-title');d.setAttribute('aria-describedby','so95-cancel-description');
+ const icon=document.createElement('div');icon.className='so95-cancel-icon';icon.setAttribute('aria-hidden','true');icon.textContent='!';
+ const h=document.createElement('h2');h.id='so95-cancel-title';h.textContent='Cancel this application?';
+ const p=document.createElement('p');p.id='so95-cancel-description';p.textContent='Cancelling locks the application workflow. This action cannot be undone.';
+ const details=document.createElement('div');details.className='so95-cancel-info';
+ const tracking=document.createElement('strong');tracking.textContent=String(a.id||'');const status=document.createElement('span');status.textContent='Current status: '+String(a.status||'Submitted');details.append(tracking,status);
+ const warning=document.createElement('p');warning.className='so95-warning';warning.textContent='Cancellation does not automatically refund money or change a verified payment.';
+ const actions=document.createElement('div');actions.className='so95-cancel-actions';
+ const keep=document.createElement('button');keep.type='button';keep.textContent='Keep Application';keep.autofocus=true;
+ const cancel=document.createElement('button');cancel.type='button';cancel.className='so95-danger';cancel.textContent='Yes, Cancel Application';
+ actions.append(keep,cancel);d.append(icon,h,p,details,warning,actions);
+ let choice=false;
+ keep.onclick=()=>d.close();cancel.onclick=()=>{choice=true;d.close();};
+ d.addEventListener('cancel',e=>{e.preventDefault();d.close();});
+ d.addEventListener('close',()=>{d.remove();resolve(choice);},{once:true});
+ document.body.append(d);
+ try{d.showModal();keep.focus();}catch(e){d.remove();resolve(false);}
+});
+})();
+</script>
+
 <style id="so94-ui">.so94-mark{display:inline-grid;place-items:center;position:absolute;right:10px;top:50%;transform:translateY(-50%);width:20px;height:20px;border-radius:50%;font-size:14px;font-weight:900;pointer-events:none}.so94-mark[data-valid="yes"]{color:#087b49;background:#dcfce7}.so94-mark[data-valid="no"]{color:#b42318;background:#fee4e2}.so94-input-wrap{position:relative;display:block;width:100%;min-width:0}.so94-input-wrap input{padding-right:38px!important}.so63-aadhaar-feedback[data-state="available"]{display:none!important}.soumik-notice{border-radius:16px!important;box-shadow:0 12px 36px #071b5733!important}.manual-decision{border-top:5px solid #1465f6!important}</style>
-<script id="so94-validation">(()=>{'use strict';const ids=new Set(['fullName','fatherName','motherName','mobile','oldMobile','newMobile','contactNumber','phone','email','newEmail','emailId','email_id','panNumber','existingPan','oldPan','voterNumber','epicNumber','pin','pinCode','aadhaarNumber']);function valid(e){const v=e.value.trim(),id=e.id;if(!v)return null;if(id==='aadhaarNumber'){const st=e.closest('label')?.querySelector('.so63-aadhaar-feedback')?.dataset.state;return st==='available'?true:st==='invalid'||st==='blocked'?false:null}if(/mobile|phone|contactNumber/i.test(id))return /^[6-9]\d{9}$/.test(v);if(/email/i.test(id))return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);if(/pan/i.test(id))return /^[A-Z]{5}\d{4}[A-Z]$/.test(v.toUpperCase());if(/voter|epic/i.test(id))return /^[A-Z]{3}\d{7}$/.test(v.toUpperCase());if(/^pin/i.test(id))return /^[1-9]\d{5}$/.test(v);return v.length>=2&&/\p{L}/u.test(v)&&!/[0-9]/.test(v)}function paint(e){let m=e.parentElement.querySelector('.so94-mark');if(!m)return;const v=valid(e);m.hidden=v===null;m.dataset.valid=v?'yes':'no';m.textContent=v===null?'':v?'✓':'×';m.title=v?'Format valid only':'Check format';}function scan(){for(const e of document.querySelectorAll('#app .formgrid input')){if(!ids.has(e.id)||e.dataset.so94Bound)continue;e.dataset.so94Bound='1';if(e.id==='aadhaarNumber'){const label=e.parentElement;const m=document.createElement('span');m.className='so94-mark';m.style.top='auto';m.style.bottom='18px';m.style.transform='none';label.style.position='relative';label.append(m);e.style.paddingRight='38px';const info=label.querySelector('.so63-aadhaar-feedback');if(info)new MutationObserver(()=>paint(e)).observe(info,{attributes:true,childList:true,subtree:true});}else{const w=document.createElement('span');w.className='so94-input-wrap';e.before(w);w.append(e);const m=document.createElement('span');m.className='so94-mark';w.append(m);}e.addEventListener('input',()=>paint(e));e.addEventListener('blur',()=>paint(e));paint(e)}}new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});scan();})();</script>
+<script id="so94-validation">(()=>{'use strict';const ids=new Set(['fullName','fatherName','motherName','mobile','oldMobile','newMobile','contactNumber','phone','email','newEmail','emailId','email_id','panNumber','existingPan','oldPan','voterNumber','epicNumber','pin','pinCode','aadhaarNumber']);function valid(e){const v=e.value.trim(),id=e.id;if(!v)return null;if(id==='aadhaarNumber'){const st=e.closest('label')?.querySelector('.so63-aadhaar-feedback')?.dataset.state;return st==='available'?true:st==='invalid'||st==='blocked'?false:null}if(/mobile|phone|contactNumber/i.test(id))return /^[6-9]\d{9}$/.test(v);if(/email/i.test(id))return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);if(/pan|voter|epic/i.test(id))return window.so95IdentityValid(id,v);if(/^pin/i.test(id))return /^[1-9]\d{5}$/.test(v);return v.length>=2&&/\p{L}/u.test(v)&&!/[0-9]/.test(v)}function paint(e){let m=e.parentElement.querySelector('.so94-mark');if(!m)return;const v=valid(e);m.hidden=v===null;m.dataset.valid=v?'yes':'no';m.textContent=v===null?'':v?'✓':'×';m.title=v?'Format valid only — not government verification':'Check format';m.setAttribute('aria-label',m.title);if(/pan|voter|epic/i.test(e.id)){const hint=e.parentElement.parentElement.querySelector('.so95-id-hint');if(hint){hint.textContent=v===null?'Enter the number printed on your card.':v?'Format valid — government verification not performed.':window.so95IdentityMessage(e.id);hint.dataset.valid=v===null?'':v?'yes':'no';}if(v===false)e.setAttribute('aria-invalid','true');else e.removeAttribute('aria-invalid');}}function scan(){for(const e of document.querySelectorAll('#app .formgrid input')){if(!ids.has(e.id)||e.dataset.so94Bound)continue;e.dataset.so94Bound='1';if(e.id==='aadhaarNumber'){const label=e.parentElement;const m=document.createElement('span');m.className='so94-mark';m.style.top='auto';m.style.bottom='18px';m.style.transform='none';label.style.position='relative';label.append(m);e.style.paddingRight='38px';const info=label.querySelector('.so63-aadhaar-feedback');if(info)new MutationObserver(()=>paint(e)).observe(info,{attributes:true,childList:true,subtree:true});}else{const w=document.createElement('span');w.className='so94-input-wrap';e.before(w);w.append(e);const m=document.createElement('span');m.className='so94-mark';w.append(m);}if(/pan|voter|epic/i.test(e.id)){e.autocomplete='off';e.spellcheck=false;e.setAttribute('autocapitalize','characters');const hint=document.createElement('small');hint.className='so95-id-hint';hint.id='so95-hint-'+e.id;e.parentElement.after(hint);e.setAttribute('aria-describedby',hint.id);e.addEventListener('input',()=>{e.value=e.value.toUpperCase();e.setCustomValidity('')});}e.addEventListener('input',()=>paint(e));e.addEventListener('blur',()=>paint(e));paint(e)}}new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});scan();})();</script>
 </html>
