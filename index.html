@@ -2722,11 +2722,11 @@ async function soumikLoadPublicReviews(offset=0){
  const el=document.getElementById('soumikPublicReviews');if(!el)return;
  const client=soumikReviewClient();
  if(!client){el.innerHTML='<p class="muted">Reviews are temporarily unavailable. Please check your connection.</p>';return;}
- const {data,error}=await client.from('website_reviews').select('reviewer,rating,review,created_at,owner_reply,reply_is_auto,reply_at,owner_associated').order('created_at',{ascending:false}).range(offset,offset+pageSize);
+ const {data,error}=await client.from('website_reviews').select('reviewer,rating,review,created_at,owner_reply,reply_is_auto,reply_at,owner_associated').eq('owner_associated',false).order('created_at',{ascending:false}).range(offset,offset+pageSize);
  if(!el.isConnected)return;
  if(error){console.warn('Reviews:',error.message);el.innerHTML='<p class="muted">Customer feedback is currently unavailable. Please try again later.</p>';return;}
- const rows=(data||[]).slice(0,pageSize);
- el.innerHTML=rows.length?rows.map(r=>`<div class="review-card"><b>${esc(r.reviewer||'Customer')}</b> ${r.owner_associated?'<span class="so104-owner-label">Owner-associated review</span>':''} <span style="color:#d98a05">${'★'.repeat(Math.min(5,Math.max(1,Number(r.rating)||5)))}</span><p>${esc(r.review||'')}</p><small>${esc(new Date(r.created_at).toLocaleDateString())}</small>${r.owner_reply?'<div class="so100-review-reply"><b>SOUMIK ONLINE · '+(r.reply_is_auto?'Automatic reply':'Owner reply')+'</b><p>'+esc(r.owner_reply)+'</p></div>':''}</div>`).join(''):'<p class="muted">No reviews yet. Be the first to leave feedback.</p>';
+ const rows=(data||[]).filter(r=>r.owner_associated!==true).slice(0,pageSize);
+ el.innerHTML=rows.length?rows.map(r=>`<div class="review-card"><b>${esc(r.reviewer||'Customer')}</b> <span style="color:#d98a05">${'★'.repeat(Math.min(5,Math.max(1,Number(r.rating)||5)))}</span><p>${esc(r.review||'')}</p><small>${esc(new Date(r.created_at).toLocaleDateString())}</small>${r.owner_reply?'<div class="so100-review-reply"><b>SOUMIK ONLINE · '+(r.reply_is_auto?'Auto reply':'Owner reply')+'</b><p>'+esc(r.owner_reply)+'</p></div>':''}</div>`).join(''):'<p class="muted">No reviews yet. Be the first to leave feedback.</p>';
  const nav=document.createElement('div');nav.className='toolbar'; 
  if(offset>0){const prev=document.createElement('button');prev.className='btn outline';prev.textContent='Previous reviews';prev.onclick=()=>soumikLoadPublicReviews(Math.max(0,offset-pageSize));nav.append(prev)}
  if((data||[]).length>pageSize){const next=document.createElement('button');next.className='btn outline';next.textContent='More reviews';next.onclick=()=>soumikLoadPublicReviews(offset+pageSize);nav.append(next)}
@@ -4995,7 +4995,7 @@ window.saveWebsiteReview=async function(e){
  button.disabled=true;
  try{
   await window.so100ReviewCall({action:'public_review',email:f.email,reviewer:f.reviewer,rating:Number(f.rating||f.stars),review:f.review});
-  notice.textContent='Thank you! Your review and automatic reply are now published.';form.reset();await soumikLoadPublicReviews();
+  notice.textContent='Thank you! Your review has been saved. Independent customer reviews appear publicly.';form.reset();await soumikLoadPublicReviews();
  }catch(err){notice.textContent=err.message||'Review could not be submitted.'}
  finally{button.disabled=false}
 };
@@ -11870,7 +11870,7 @@ if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once
     if(!rows.length)body.append(node('p','No customer reviews yet.','so96-refund-alert'));
     for(const r of rows){
      const card=node('section','','so96-refund-card');
-     const status=node('span',r.is_published?'Published':'Pending / hidden','so96-refund-status');
+     const status=node('span',r.owner_associated?'Private — owner-associated':r.is_published?'Published':'Pending / hidden','so96-refund-status');
      const name=node('h3',String(r.reviewer||'Customer'));
      const rating=Number(r.rating);
      const stars=Number.isInteger(rating)&&rating>=1&&rating<=5?'★'.repeat(rating)+'☆'.repeat(5-rating):'Rating unavailable';
@@ -11883,9 +11883,9 @@ if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once
       catch(e){action.disabled=false;action.textContent=r.is_published?'Hide review':'Publish review';card.append(node('p',e.message,'so96-refund-alert error'));}
      },r.is_published?'':'primary');
      const reply=node('textarea');reply.rows=3;reply.maxLength=1000;reply.value=String(r.owner_reply||'');reply.placeholder='Write a public reply';reply.setAttribute('aria-label','Owner reply');
-     card.append(node('p',r.reply_is_auto?'Automatic reply':'Owner reply'),reply);
+     card.append(node('p',r.reply_is_auto?'Auto reply':'Owner reply'),reply);
      const save=btn('Save owner reply',async()=>{save.disabled=true;try{const db=W.soumikSupabase;const {data,error}=await db.rpc('so100_reply_website_review',{p_id:r.id,p_reply:reply.value.trim()});if(error||!data?.success)throw Error('Reply could not be saved. Check your owner session and message.');await render();W.soumikLoadPublicReviews?.()}catch(e){save.disabled=false;card.append(node('p',e.message,'so96-refund-alert error'))}},'primary');
-     actions.append(action,save);card.append(actions);body.append(card);
+     if(!r.owner_associated)actions.append(action);actions.append(save);card.append(actions);body.append(card);
     }
    }catch(e){if(body.isConnected&&current===seq)body.replaceChildren(node('p',e.message,'so96-refund-alert error'))}
   };
@@ -12018,5 +12018,54 @@ function openFeedback(){
 function start(){new MutationObserver(mountOwner).observe(D.body,{childList:true,subtree:true});mountOwner();openFeedback()}
 if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',start,{once:true});else start();
 W.addEventListener('hashchange',openFeedback);
+})();
+</script>
+
+
+<style id="so107-pan-review-style">
+.so104-owner-label{background:#f0f2f5!important;color:#536376!important;border:1px solid #d9e0e8!important;font-size:11px!important;font-weight:600!important}
+</style>
+<script id="so107-pan-input">
+(()=>{
+ 'use strict';
+ const PAN=new Set(['oldPan','panNumber','existingPan']);
+ function isPan(e){return e instanceof HTMLInputElement&&PAN.has(e.id)&&e.closest('#app');}
+ function prefix(v){return typeof v==='string'&&v.length<=10&&Array.from(v).every((c,i)=>i<5||i===9?/^[A-Z]$/.test(c):/^[0-9]$/.test(c));}
+ function warn(e){
+  if(/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(e.value))return;
+  const message=window.so95IdentityMessage?.(e.id)||'Enter five letters, four digits, then one letter.';
+  const hint=e.parentElement.parentElement.querySelector('.so95-id-hint');
+  const mark=e.parentElement.querySelector('.so94-mark');
+  if(hint){hint.textContent=message;hint.hidden=false;hint.dataset.valid='no';}
+  if(mark){mark.hidden=false;mark.dataset.valid='no';mark.textContent='×';mark.title=message;mark.setAttribute('aria-label',message);}
+  e.setAttribute('aria-invalid','true');
+ }
+ function candidate(e,text){const start=e.selectionStart??e.value.length,end=e.selectionEnd??start;return (e.value.slice(0,start)+text+e.value.slice(end)).toUpperCase();}
+ const prior=new WeakMap();
+ document.addEventListener('focusin',ev=>{const e=ev.target;if(isPan(e))prior.set(e,e.value.toUpperCase());},true);
+ document.addEventListener('beforeinput',ev=>{
+  const e=ev.target;if(!isPan(e))return;prior.set(e,e.value.toUpperCase());
+  if(ev.isComposing||!ev.cancelable||!ev.inputType?.startsWith('insert')||typeof ev.data!=='string')return;
+  if(!prefix(candidate(e,ev.data))){ev.preventDefault();warn(e);}
+ },true);
+ document.addEventListener('paste',ev=>{
+  const e=ev.target;if(!isPan(e)||!ev.clipboardData)return;
+  const text=ev.clipboardData.getData('text/plain').trim();
+  if(!prefix(candidate(e,text))){ev.preventDefault();warn(e);return;}
+  // Set the whole validated replacement, so maxlength cannot silently truncate a paste.
+  ev.preventDefault();const a=e.selectionStart??e.value.length,b=e.selectionEnd??a;
+  prior.set(e,e.value.toUpperCase());e.setRangeText(text.toUpperCase(),a,b,'end');e.dispatchEvent(new Event('input',{bubbles:true}));
+ },true);
+ document.addEventListener('input',ev=>{
+  const e=ev.target;if(!isPan(e)||ev.isComposing)return;
+  const v=e.value.toUpperCase();
+  if(v!==e.value){const a=e.selectionStart,b=e.selectionEnd;e.value=v;if(a!==null&&b!==null)e.setSelectionRange(a,b);}
+  // Deletion in the middle is allowed to enable ordinary editing; the existing
+  // validator displays a red cross until the user restores correct positions.
+  if(prefix(v)||ev.inputType?.startsWith('delete')){prior.set(e,v);return;}
+  const old=prior.get(e)??'';e.value=old;prior.set(e,old);
+  queueMicrotask(()=>{if(e.isConnected&&e.value===old)warn(e);});
+ },true);
+ document.addEventListener('compositionend',ev=>{const e=ev.target;if(isPan(e))e.dispatchEvent(new Event('input',{bubbles:true}));},true);
 })();
 </script>
