@@ -4995,7 +4995,7 @@ window.saveWebsiteReview=async function(e){
  if(typeof admin!=='undefined'&&admin){notice.textContent='Owner cannot submit customer reviews.';return}
  button.disabled=true;
  try{
-  await window.so100ReviewCall({action:'submit',tracking_id:f.tracking_id,email:f.email,code:f.code,reviewer:f.reviewer,rating:Number(f.rating||f.stars),review:f.review});
+  await window.so100ReviewCall({action:'public_review',email:f.email,reviewer:f.reviewer,rating:Number(f.rating||f.stars),review:f.review});
   notice.textContent='Thank you! Your review and automatic reply are now published.';form.reset();await soumikLoadPublicReviews();
  }catch(err){notice.textContent=err.message||'Review could not be submitted.'}
  finally{button.disabled=false}
@@ -5239,7 +5239,6 @@ document.addEventListener('click', function(event) {
    }catch(e){fill(dt,[],'District list unavailable');}
   });
   co.addEventListener('change',loadStates);
-  co.addEventListener('blur',loadStates);
   await loadStates();
   if(pin&&po)window.so100BindAddress?.({pin,po,area:get('area'),ps:get('policeStation'),st,dt,co});
  }
@@ -8502,69 +8501,92 @@ new MutationObserver(mountManualOwner).observe(document.body,{childList:true,sub
 (()=>{
 'use strict';
 const norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu,'');
-const group=(...names)=>names.map(norm);
-const local={
- '713315':{po:['Panuria','Jamgram','Kapista','Roshna'],area:['Panuria','Jamgram','Kapista','Roshna','Rahimpur','Khorabar','Khorabor','কাপিস্টা','কাপিষ্ঠা','জামগ্রাম','রহিমপুর','খোরাবর','খরাবর'],ps:['Barabani','Baraboni','Asansol North']},
- '713334':{po:['Domahani Bazar','Baraboni','Bhanora','Kelejora'],area:['Domahani','Domohani','Domahani Bazar','Barabani','Baraboni','Bhanora','Kelejora','দোমোহানি','দোমাহানি','দোমহানি','দোমহানি বাজার'],ps:['Barabani','Baraboni','Asansol North']}
-};
-const aliases=s=>{const k=norm(s);return group('Paschim Bardhaman','Paschim Barddhaman','West Bardhaman','Bardhaman','Barddhaman','Burdwan').includes(k)?'paschimbardhaman':k};
+// Do not guess district equivalences or hardcode any PIN/locality data.
 function poNorm(s){return norm(String(s||'').replace(/\s+(?:B\.?O\.?|S\.?O\.?|H\.?O\.?)$/i,''))}
 const matches=(arr,value)=>arr.some(x=>poNorm(x)===poNorm(value));
 const cache=new Map();
+function parsePostal(j,pin){
+ const response=Array.isArray(j)?j[0]:j;
+ if(String(response?.Status||'').toLowerCase()==='error'&&/no records|not found/i.test(String(response?.Message||'')))return [];
+ if(String(response?.Status||'').toLowerCase()!=='success'||!Array.isArray(response.PostOffice))throw Error('Postal lookup unavailable');
+ const rows=response.PostOffice.filter(x=>x&&typeof x.Name==='string'&&x.Name.trim()&&typeof x.State==='string'&&x.State.trim()&&typeof x.District==='string'&&x.District.trim()&&(!x.Pincode||String(x.Pincode)===pin));
+ if(!rows.length)throw Error('Postal lookup returned incomplete records');
+ return rows;
+}
 async function postal(pin){
- if(local[pin])return local[pin].po.map(Name=>({Name,State:'West Bengal',District:'Paschim Bardhaman'}));
+ if(!/^[1-9]\d{5}$/.test(pin))throw Error('Invalid PIN');
  if(cache.has(pin))return cache.get(pin);
  const c=new AbortController(),timeout=setTimeout(()=>c.abort(),8000);
- try{const r=await fetch('https://api.postalpincode.in/pincode/'+pin,{signal:c.signal});if(!r.ok)throw Error('Postal lookup unavailable');const j=await r.json();const rows=j?.[0]?.PostOffice;if(j?.[0]?.Status==='Error')return [];if(!Array.isArray(rows))throw Error('Postal lookup unavailable');const result=rows.filter(x=>x.Name&&x.State&&x.District);cache.set(pin,result);return result}finally{clearTimeout(timeout)}
+ try{const r=await fetch('https://api.postalpincode.in/pincode/'+pin,{signal:c.signal});if(!r.ok)throw Error('Postal lookup unavailable');const result=parsePostal(await r.json(),pin);cache.set(pin,result);return result}finally{clearTimeout(timeout)}
 }
-window.so100AddressModel={local,norm,poNorm,aliases,matches};
+function matched(rows,office,state,district){return rows.some(r=>poNorm(r.Name)===poNorm(office)&&norm(r.State)===norm(state)&&norm(r.District)===norm(district))}
+window.so100AddressModel={norm,poNorm,matches,parsePostal,postal,matched};
 window.so100BindAddress=({pin,po,area,ps,st,dt,co})=>{
  if(pin.dataset.so100Bound)return;pin.dataset.so100Bound='1';
  const fields=[pin,po,area,ps,st,dt].filter(Boolean),hints=new Map();
  const paint=(e,kind,msg)=>{if(!e)return;let h=hints.get(e);if(!h){h=document.createElement('small');h.className='so100-address-hint';h.setAttribute('aria-live','polite');e.after(h);hints.set(e,h)}h.dataset.kind=kind;h.textContent=msg;h.hidden=!msg;if(kind==='error')e.setAttribute('aria-invalid','true');else e.removeAttribute('aria-invalid')};
  const suggest=(e,values)=>{if(!e)return;let dl=document.getElementById('so100-list-'+e.id);if(!dl){dl=document.createElement('datalist');dl.id='so100-list-'+e.id;document.body.append(dl)}dl.replaceChildren(...[...new Set(values)].map(v=>{const o=document.createElement('option');o.value=v;return o}));e.setAttribute('list',dl.id)};
+ // Supplement the site's static dropdown with exact names from this PIN's live response.
+ // Do not silently overwrite a user's chosen, potentially conflicting, district.
+ const addOptions=(select,values)=>{for(const v of new Set(values)){if(![...select.options].some(o=>norm(o.value)===norm(v))){const o=document.createElement('option');o.value=v;o.textContent=v;o.dataset.postalOption='1';select.append(o)}}};
+ const removePostalOptions=select=>{for(const o of [...select.options])if(o.dataset.postalOption==='1'&&o.value!==select.value)o.remove()};
  let generation=0,timer,loadedPin='',rows=null,failed=false,pending=null,advancing=false;
  const india=()=>norm(co.value)==='india';
+ function syncDistrict(){if(!rows||!india())return;removePostalOptions(dt);addOptions(dt,rows.filter(r=>norm(r.State)===norm(st.value)).map(r=>r.District))}
+ function derive(){
+  if(!rows||!rows.length)return;
+  addOptions(st,rows.map(r=>r.State));
+  const choices=[...new Set(rows.map(r=>norm(r.State)))];
+  if(!st.value&&choices.length===1){const op=[...st.options].find(o=>norm(o.value)===choices[0]);if(op){st.value=op.value;st.dispatchEvent(new Event('change',{bubbles:true}))}}
+  syncDistrict();
+  const districts=[...new Set(rows.filter(r=>norm(r.State)===norm(st.value)).map(r=>norm(r.District)))];
+  if(!dt.value&&districts.length===1){const op=[...dt.options].find(o=>norm(o.value)===districts[0]);if(op){dt.value=op.value;dt.dispatchEvent(new Event('input',{bubbles:true}))}}
+ }
  function validate(){
   if(!india())return {ok:true,unknown:[]};
-  const p=pin.value.trim(),known=local[p],unknown=[];let ok=true;
+  const p=pin.value.trim(),unknown=[];let ok=true;
   const fail=(e,m)=>{ok=false;paint(e,'error',m)};
   if(!/^[1-9]\d{5}$/.test(p)){fail(pin,'Enter a valid 6-digit PIN code.');return {ok:false,unknown}}
   if(loadedPin!==p||rows===null){fail(pin,failed?'Postal lookup unavailable. Please retry.':'Checking PIN code…');return {ok:false,unknown}}
   if(!rows.length){fail(pin,'PIN code not found. Check the number.');return {ok:false,unknown}}
   paint(pin,'ok','✓ PIN code found');
-  const v=po.value.trim();if(!v||!matches(rows.map(r=>r.Name),v))fail(po,'Post office does not match this PIN. Choose a matching name.');else paint(po,'ok','✓ Post office matches PIN');
-  if(!rows.some(r=>norm(r.State)===norm(st.value)))fail(st,'State does not match this PIN.');else paint(st,'ok','✓ State matches PIN');
+  const v=po.value.trim();
+  if(!v||!matches(rows.map(r=>r.Name),v))fail(po,'Post office does not match this PIN. Choose a matching name.');
+  else paint(po,'ok','✓ Post office matches PIN');
   const sameState=rows.filter(r=>norm(r.State)===norm(st.value));
-  if(!sameState.some(r=>aliases(r.District)===aliases(dt.value)))fail(dt,'District does not match this PIN.');else paint(dt,'ok','✓ District matches PIN');
-  if(area){const a=area.value.trim();if(!a)fail(area,'Enter your village / area.');else if(known&&matches(known.area,a)){paint(area,'ok',matches(known.po,a)?'✓ Postal locality matches PIN':'Matches local reference list — not official village verification')}else if(known&&Object.entries(local).some(([key,x])=>key!==p&&matches(x.area,a)))fail(area,'This locality is listed under another PIN code. Correct village or PIN.');else if(matches(rows.map(x=>x.Name),a))paint(area,'ok','✓ Postal locality matches PIN');else{unknown.push('Village / Area');paint(area,'warn','Village not found in postal-office list; confirm separately.')}} 
-  if(ps){const value=ps.value.trim();if(!value)paint(ps,'','');else if(known&&matches(known.ps,value))paint(ps,'ok','Matches local police-station reference list — verify jurisdiction');else{unknown.push('Police Station');paint(ps,'warn','Police jurisdiction is not confirmed by PIN alone. Confirm separately.')}}
+  if(!sameState.length)fail(st,'State does not match this PIN.');else paint(st,'ok','✓ State matches PIN');
+  const sameDistrict=sameState.filter(r=>norm(r.District)===norm(dt.value));
+  if(!sameDistrict.length)fail(dt,'District does not match this PIN and state.');else paint(dt,'ok','✓ District matches PIN');
+  if(ok&&!matched(rows,v,st.value,dt.value))fail(po,'This post office is not listed for the selected state and district.');
+  if(area){const a=area.value.trim();if(!a)fail(area,'Enter your village / area.');else if(matches(sameDistrict.map(x=>x.Name),a)){unknown.push('Village / Area');paint(area,'warn','Name matches a postal office; actual village boundaries still need independent review.')}else{unknown.push('Village / Area');paint(area,'warn','Village not listed in postal-office records. Confirm separately.')}} 
+  if(ps){const value=ps.value.trim();if(!value)paint(ps,'','');else{unknown.push('Police Station');paint(ps,'warn','Postal records do not verify police jurisdiction. Confirm separately.')}}
   return {ok,unknown};
  }
  async function refresh(){
   const p=pin.value.trim(),g=++generation;loadedPin='';rows=null;failed=false;
-  for(const e of fields)paint(e,'','');suggest(po,[]);suggest(area,[]);suggest(ps,[]);
+  for(const e of fields)paint(e,'','');suggest(po,[]);suggest(area,[]);suggest(ps,[]);removePostalOptions(st);removePostalOptions(dt);
   if(!india()||!/^[1-9]\d{5}$/.test(p)){if(india()&&p)validate();return}
   paint(pin,'warn','Checking PIN code…');
   try{const data=await postal(p);if(g!==generation||!pin.isConnected||p!==pin.value.trim()||!india())return;
    loadedPin=p;rows=data;
-   suggest(po,data.map(x=>x.Name));suggest(area,local[p]?.area||data.map(x=>x.Name));suggest(ps,local[p]?.ps||[]);
-   if(data.length){const r=data[0];if(!st.value){const op=[...st.options].find(o=>norm(o.value)===norm(r.State));if(op){st.value=op.value;st.dispatchEvent(new Event('change',{bubbles:true}))}}
-    if(!dt.value){const op=[...dt.options].find(o=>aliases(o.value)===aliases(r.District));if(op){dt.value=op.value;dt.dispatchEvent(new Event('input',{bubbles:true}))}}
-    if(!po.value&&data.length===1){po.value=r.Name;po.dispatchEvent(new Event('input',{bubbles:true}))}}
+   suggest(po,data.map(x=>x.Name));suggest(area,data.map(x=>x.Name));
+   derive();
+   if(!po.value&&data.length===1){po.value=data[0].Name;po.dispatchEvent(new Event('input',{bubbles:true}))}
   }catch(_){if(g===generation){loadedPin=p;failed=true}}
   if(g===generation)validate();
  }
  const run=()=>{pending=refresh();return pending};
  const schedule=()=>{generation++;loadedPin='';rows=null;failed=false;clearTimeout(timer);timer=setTimeout(run,300);for(const e of fields)paint(e,'','')};
  pin.addEventListener('input',schedule);co.addEventListener('change',schedule);
+ st.addEventListener('change',()=>{if(loadedPin===pin.value.trim()){syncDistrict();validate()}});
  for(const e of fields.filter(x=>x!==pin)){e.addEventListener('input',()=>{if(loadedPin===pin.value.trim())validate()});e.addEventListener('change',()=>{if(loadedPin===pin.value.trim())validate()})}
  window.so100AddressCheck=async()=>{
   if(!pin.isConnected||!india())return true;if(advancing)return false;advancing=true;
   try{clearTimeout(timer);if(loadedPin!==pin.value.trim()||failed){await run()}else if(pending)await pending;
    if(!pin.isConnected)return false;
+   // A lookup in flight may have been invalidated by a PIN change; validate checks the exact current PIN.
    const r=validate();if(!r.ok){fields.find(e=>e.getAttribute('aria-invalid')==='true')?.focus();return false}
-   if(r.unknown.length&&!window.confirm(r.unknown.join(' and ')+' could not be verified from postal records. Confirm that your details are correct; the Owner must check them manually.'))return false;
+   if(r.unknown.length&&!window.confirm(r.unknown.join(' and ')+' could not be independently verified from postal records. Confirm that your details are correct; the Owner must check them manually.'))return false;
    return true;
   }finally{advancing=false}
  };
@@ -8574,30 +8596,46 @@ const late=()=>{const get=id=>document.getElementById(id),st=get('state'),pin=ge
 new MutationObserver(late).observe(document.body,{childList:true,subtree:true});late();
 })();
 </script>
+<style id="so103-simple-review">
+.so103-email-field input{width:100%;min-width:0}
+.so103-private-note{font-size:12px;color:#526586;line-height:1.45;margin:8px 0}
+.so103-feedback-form{display:grid;gap:14px}
+.so103-feedback-form label{display:grid;gap:7px;font-weight:650}
+.so103-feedback-form select,.so103-feedback-form textarea{width:100%}
+.so103-feedback-card{overflow-wrap:anywhere}
+.so103-feedback-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.so103-feedback-links a{text-decoration:none}
+</style>
 <script id="so100-reviews">
 (()=>{
 'use strict';
-window.so100ReviewCall=async body=>{
+const W=window,D=document;
+const labels={
+ en:{email:'Email address',place:'Enter your email',note:'Your email stays private. One review per email.'},
+ bn:{email:'ইমেইল আইডি',place:'আপনার ইমেইল লিখুন',note:'ইমেইল গোপন থাকবে। একই ইমেইলে একবার রিভিউ।'},
+ hi:{email:'ईमेल पता',place:'अपना ईमेल दर्ज करें',note:'आपका ईमेल निजी रहेगा। एक ईमेल से एक समीक्षा।'}
+};
+const isOwner=()=>typeof admin!=='undefined'&&admin===true;
+W.so100ReviewCall=async body=>{
  const client=soumikReviewClient();if(!client)throw Error('Review service connection unavailable.');
  const {data,error}=await client.functions.invoke('website-review',{body});
  if(error||data?.success!==true){let msg=data?.error||'Review service unavailable. Try again.';try{msg=(await error?.context?.clone?.().json())?.error||msg}catch(_){}throw Error(msg)}
  return data;
 };
-function mount(){
- for(const form of document.querySelectorAll('form[onsubmit="saveWebsiteReview(event)"]')){
+function mountReview(){
+ for(const form of D.querySelectorAll('form[onsubmit="saveWebsiteReview(event)"]')){
   if(form.dataset.so100)continue;form.dataset.so100='1';
-  const isOwner=typeof admin!=='undefined'&&admin===true;if(isOwner){const p=document.createElement('p');p.textContent='Owner accounts can reply to customer reviews in Review Management, but cannot submit a customer review.';form.replaceWith(p);continue}
-  const box=document.createElement('div');box.className='so100-review-verify';
-  box.innerHTML='<label>Application Tracking ID<input name="tracking_id" required maxlength="100" autocomplete="off" placeholder="Your application reference"></label><label>Application email<input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="Email used in application"></label><button type="button" class="btn outline">Send verification code</button><label>Email verification code<input name="code" required maxlength="8" pattern="[0-9]{8}" inputmode="numeric" autocomplete="one-time-code" placeholder="8-digit email code"></label><small>One review per verified application email. Your email and tracking ID are not displayed publicly.</small>';
-  form.prepend(box);const send=box.querySelector('button');send.onclick=async()=>{
-   const tracking=box.querySelector('[name="tracking_id"]'),email=box.querySelector('[name="email"]'),notice=document.getElementById('reviewThanks');
-   if(!tracking.reportValidity()||!email.reportValidity())return;
-   send.disabled=true;try{await window.so100ReviewCall({action:'request_code',tracking_id:tracking.value,email:email.value});notice.textContent='If the details match an eligible application, an 8-digit code will arrive by email. Check Spam too.'}
-   catch(e){notice.textContent=e.message}finally{setTimeout(()=>{send.disabled=false},60000)}
-  };
+  if(isOwner()){const p=D.createElement('p');p.textContent='Owner accounts can reply to reviews in Review Management, but cannot submit a public review.';form.replaceWith(p);continue}
+  const l=labels[D.getElementById('lang')?.value]||labels.en;
+  const name=form.querySelector('[name="reviewer"]'),wrap=name?.closest('.so48-field')||name?.closest('label');
+  const field=D.createElement('label');field.className='field so103-email-field span2';
+  field.innerHTML=l.email+'<input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="'+l.place+'">';
+  if(wrap)wrap.after(field);else form.prepend(field);
+  const note=D.createElement('p');note.className='so103-private-note';note.textContent=l.note;
+  const submit=form.querySelector('[type="submit"]');if(submit)submit.parentElement===form?submit.before(note):submit.parentElement.before(note);else form.append(note);
  }
 }
-new MutationObserver(mount).observe(document.body,{childList:true,subtree:true});mount();
+new MutationObserver(mountReview).observe(D.body,{childList:true,subtree:true});mountReview();
 })();
 </script>
 
@@ -10337,9 +10375,9 @@ function show(img){modalClose();window.__so47OldOverflow=document.body.style.ove
 (function(){
   'use strict';
   const copy={
-    en:{track:'Track Your Application',trackSub:'Check the latest available status of your application or recover a lost tracking ID.',trackKey:'APPLICATION TRACKING',trackBox:'Track with Tracking ID',trackDesc:'Enter the tracking ID printed on your application acknowledgement.',trackLabel:'Application / Tracking ID',trackPlaceholder:'Enter tracking ID',trackBtn:'Track Status',recover:'Find with Mobile Number',recoverDesc:'Forgot your tracking ID? Find applications using the registered mobile number.',mobile:'Registered Mobile Number',mobilePlace:'Enter 10-digit mobile number',find:'Find Applications',note:'Only enter the number used in your application. You do not need to share your Aadhaar number.',how:'Simple steps',step1:'Enter your Tracking ID or mobile number',step2:'Tap the search button',step3:'Check status and available documents',support:'Customer Support',supportSub:'Contact SOUMIK ONLINE for help with applications, documents and tracking.',supportKey:'HERE TO HELP',wa:'WhatsApp Support',waDesc:'Chat with our team about your service request.',waAction:'Open WhatsApp',email:'Email Support',emailDesc:'Write to our support email for assistance.',emailAction:'Send Email',quickTrack:'Application Tracking',quickTrackDesc:'Search your application and check available receipts.',quickTrackAction:'Track Application',assistant:'Help Assistant',assistantDesc:'Get on-page guidance for PAN, Voter, PVC and common questions. No access to your private application details.',assistantHint:'Quick questions',askPan:'PAN Services',askVoter:'Voter Services',askTracking:'Track Application',askDocuments:'Required Documents',askPlace:'Ask about services or tracking…',send:'Send',reviewCta:'Have feedback about our service?',reviewCtaDesc:'Share your experience on our public reviews page.',writeReview:'Write a Review',reviews:'Website Reviews',reviewsSub:'Share your experience and read feedback submitted by customers.',reviewsKey:'YOUR FEEDBACK MATTERS',reviewForm:'Share Your Experience',reviewFormDesc:'Your review may appear publicly after submission.',name:'Your Name',namePlace:'Enter your name',rating:'Rating',review:'Your Review',reviewPlace:'Tell us about your experience with SOUMIK ONLINE...',submit:'Submit Review',share:'Share Review Page',customerFeedback:'Customer Feedback',customerFeedbackDesc:'Recent public reviews, when available.',reviewNote:'Please do not include Aadhaar numbers, passwords, OTPs or other private information in public reviews.'},
-    bn:{track:'আপনার আবেদনের অবস্থা দেখুন',trackSub:'আবেদনের সর্বশেষ উপলব্ধ অবস্থা দেখুন অথবা হারানো ট্র্যাকিং আইডি খুঁজুন।',trackKey:'আবেদন ট্র্যাকিং',trackBox:'ট্র্যাকিং আইডি দিয়ে খুঁজুন',trackDesc:'আবেদন রসিদে থাকা ট্র্যাকিং আইডিটি লিখুন।',trackLabel:'আবেদন / ট্র্যাকিং আইডি',trackPlaceholder:'ট্র্যাকিং আইডি লিখুন',trackBtn:'অবস্থা দেখুন',recover:'মোবাইল নম্বর দিয়ে খুঁজুন',recoverDesc:'ট্র্যাকিং আইডি হারিয়েছেন? রেজিস্টার্ড মোবাইল নম্বর দিয়ে খুঁজুন।',mobile:'রেজিস্টার্ড মোবাইল নম্বর',mobilePlace:'১০ সংখ্যার মোবাইল নম্বর',find:'আবেদন খুঁজুন',note:'আবেদনে ব্যবহৃত নম্বরটি দিন। আধার নম্বর দেওয়ার প্রয়োজন নেই।',how:'সহজ তিনটি ধাপ',step1:'ট্র্যাকিং আইডি বা মোবাইল নম্বর লিখুন',step2:'সার্চ বাটনে ক্লিক করুন',step3:'অবস্থা এবং উপলব্ধ নথি দেখুন',support:'গ্রাহক সহায়তা',supportSub:'আবেদন, নথি ও ট্র্যাকিং সংক্রান্ত সাহায্যের জন্য যোগাযোগ করুন।',supportKey:'আমরা সাহায্যের জন্য আছি',wa:'হোয়াটসঅ্যাপ সহায়তা',waDesc:'আপনার সার্ভিসের বিষয়ে আমাদের সঙ্গে চ্যাট করুন।',waAction:'হোয়াটসঅ্যাপ খুলুন',email:'ইমেল সহায়তা',emailDesc:'সহায়তার জন্য আমাদের ইমেল পাঠান।',emailAction:'ইমেল পাঠান',quickTrack:'আবেদন ট্র্যাকিং',quickTrackDesc:'আপনার আবেদনের অবস্থা ও উপলব্ধ রসিদ দেখুন।',quickTrackAction:'আবেদন ট্র্যাক করুন',assistant:'হেল্প অ্যাসিস্ট্যান্ট',assistantDesc:'PAN, Voter, PVC ও সাধারণ প্রশ্নে সাহায্য পাবেন। ব্যক্তিগত আবেদন তথ্য এখানে দেখা যায় না।',assistantHint:'দ্রুত প্রশ্ন',askPan:'প্যান সার্ভিস',askVoter:'ভোটার সার্ভিস',askTracking:'আবেদন ট্র্যাকিং',askDocuments:'প্রয়োজনীয় নথি',askPlace:'সার্ভিস বা ট্র্যাকিং সম্পর্কে প্রশ্ন করুন…',send:'পাঠান',reviewCta:'আমাদের সার্ভিস সম্পর্কে মতামত আছে?',reviewCtaDesc:'পাবলিক রিভিউ পেজে আপনার অভিজ্ঞতা জানান।',writeReview:'রিভিউ লিখুন',reviews:'ওয়েবসাইট রিভিউ',reviewsSub:'আপনার অভিজ্ঞতা জানান এবং গ্রাহকদের মন্তব্য পড়ুন।',reviewsKey:'আপনার মতামত গুরুত্বপূর্ণ',reviewForm:'আপনার অভিজ্ঞতা লিখুন',reviewFormDesc:'জমা দেওয়ার পরে আপনার রিভিউ প্রকাশ্যে দেখা যেতে পারে।',name:'আপনার নাম',namePlace:'আপনার নাম লিখুন',rating:'রেটিং',review:'আপনার মতামত',reviewPlace:'SOUMIK ONLINE সম্পর্কে আপনার অভিজ্ঞতা লিখুন…',submit:'রিভিউ জমা দিন',share:'রিভিউ পেজ শেয়ার করুন',customerFeedback:'গ্রাহকদের মতামত',customerFeedbackDesc:'উপলব্ধ সাম্প্রতিক পাবলিক রিভিউ।',reviewNote:'পাবলিক রিভিউতে আধার নম্বর, পাসওয়ার্ড, OTP বা ব্যক্তিগত তথ্য লিখবেন না।'},
-    hi:{track:'अपने आवेदन की स्थिति देखें',trackSub:'अपने आवेदन की उपलब्ध नवीनतम स्थिति देखें या खोई हुई ट्रैकिंग आईडी खोजें।',trackKey:'आवेदन ट्रैकिंग',trackBox:'ट्रैकिंग आईडी से खोजें',trackDesc:'आवेदन रसीद पर दी गई ट्रैकिंग आईडी दर्ज करें।',trackLabel:'आवेदन / ट्रैकिंग आईडी',trackPlaceholder:'ट्रैकिंग आईडी दर्ज करें',trackBtn:'स्थिति देखें',recover:'मोबाइल नंबर से खोजें',recoverDesc:'ट्रैकिंग आईडी खो गई है? पंजीकृत मोबाइल नंबर से खोजें।',mobile:'पंजीकृत मोबाइल नंबर',mobilePlace:'10 अंकों का मोबाइल नंबर',find:'आवेदन खोजें',note:'आवेदन में उपयोग किया गया नंबर दर्ज करें। आधार नंबर आवश्यक नहीं है।',how:'तीन आसान चरण',step1:'ट्रैकिंग आईडी या मोबाइल नंबर भरें',step2:'खोज बटन दबाएँ',step3:'स्थिति और उपलब्ध दस्तावेज देखें',support:'ग्राहक सहायता',supportSub:'आवेदन, दस्तावेज और ट्रैकिंग में सहायता के लिए संपर्क करें।',supportKey:'हम आपकी मदद के लिए हैं',wa:'व्हाट्सऐप सहायता',waDesc:'अपने सेवा अनुरोध के लिए हमसे चैट करें।',waAction:'व्हाट्सऐप खोलें',email:'ईमेल सहायता',emailDesc:'सहायता के लिए हमें ईमेल भेजें।',emailAction:'ईमेल भेजें',quickTrack:'आवेदन ट्रैकिंग',quickTrackDesc:'आवेदन की स्थिति और उपलब्ध रसीद देखें।',quickTrackAction:'आवेदन ट्रैक करें',assistant:'हेल्प असिस्टेंट',assistantDesc:'PAN, Voter, PVC और सामान्य प्रश्नों के लिए सहायता। निजी आवेदन डेटा उपलब्ध नहीं है।',assistantHint:'त्वरित प्रश्न',askPan:'PAN सेवाएँ',askVoter:'वोटर सेवाएँ',askTracking:'आवेदन ट्रैकिंग',askDocuments:'ज़रूरी दस्तावेज',askPlace:'सेवाओं या ट्रैकिंग के बारे में पूछें…',send:'भेजें',reviewCta:'हमारी सेवा पर आपकी राय?',reviewCtaDesc:'सार्वजनिक रिव्यू पेज पर अपना अनुभव साझा करें।',writeReview:'रिव्यू लिखें',reviews:'वेबसाइट रिव्यू',reviewsSub:'अपना अनुभव साझा करें और ग्राहकों की प्रतिक्रियाएँ पढ़ें।',reviewsKey:'आपकी राय महत्वपूर्ण है',reviewForm:'अपना अनुभव साझा करें',reviewFormDesc:'जमा करने के बाद आपका रिव्यू सार्वजनिक दिखाई दे सकता है।',name:'आपका नाम',namePlace:'अपना नाम लिखें',rating:'रेटिंग',review:'आपकी समीक्षा',reviewPlace:'SOUMIK ONLINE के साथ अपना अनुभव लिखें…',submit:'रिव्यू जमा करें',share:'रिव्यू पेज साझा करें',customerFeedback:'ग्राहकों की प्रतिक्रिया',customerFeedbackDesc:'उपलब्ध हाल की सार्वजनिक समीक्षाएँ।',reviewNote:'सार्वजनिक रिव्यू में आधार नंबर, पासवर्ड, OTP या निजी जानकारी न लिखें।'}
+    en:{track:'Track Your Application',trackSub:'Check the latest available status of your application or recover a lost tracking ID.',trackKey:'APPLICATION TRACKING',trackBox:'Track with Tracking ID',trackDesc:'Enter the tracking ID printed on your application acknowledgement.',trackLabel:'Application / Tracking ID',trackPlaceholder:'Enter tracking ID',trackBtn:'Track Status',recover:'Find with Mobile Number',recoverDesc:'Forgot your tracking ID? Find applications using the registered mobile number.',mobile:'Registered Mobile Number',mobilePlace:'Enter 10-digit mobile number',find:'Find Applications',note:'Only enter the number used in your application. You do not need to share your Aadhaar number.',how:'Simple steps',step1:'Enter your Tracking ID or mobile number',step2:'Tap the search button',step3:'Check status and available documents',support:'Customer Support',supportSub:'Contact SOUMIK ONLINE for help with applications, documents and tracking.',supportKey:'HERE TO HELP',wa:'WhatsApp Support',waDesc:'Chat with our team about your service request.',waAction:'Open WhatsApp',email:'Email Support',emailDesc:'Write to our support email for assistance.',emailAction:'Send Email',quickTrack:'Application Tracking',quickTrackDesc:'Search your application and check available receipts.',quickTrackAction:'Track Application',assistant:'Help Assistant',assistantDesc:'Get on-page guidance for PAN, Voter, PVC and common questions. No access to your private application details.',assistantHint:'Quick questions',askPan:'PAN Services',askVoter:'Voter Services',askTracking:'Track Application',askDocuments:'Required Documents',askPlace:'Ask about services or tracking…',send:'Send',reviewCta:'Have feedback about our service?',reviewCtaDesc:'Share your experience on our public reviews page.',writeReview:'Write a Review',reviews:'Website Reviews',reviewsSub:'Share your experience and read feedback submitted by customers.',reviewsKey:'YOUR FEEDBACK MATTERS',reviewForm:'Share Your Experience',reviewFormDesc:'Your review may appear publicly after submission.',name:'Your Name',namePlace:'Enter your name',rating:'Rating',review:'Your Review',reviewPlace:'Tell us about your experience with SOUMIK ONLINE...',submit:'Submit Review',share:'Share Review Page',customerFeedback:'Public Website Reviews',customerFeedbackDesc:'Recent public reviews, when available.',reviewNote:'Please do not include Aadhaar numbers, passwords, OTPs or other private information in public reviews.'},
+    bn:{track:'আপনার আবেদনের অবস্থা দেখুন',trackSub:'আবেদনের সর্বশেষ উপলব্ধ অবস্থা দেখুন অথবা হারানো ট্র্যাকিং আইডি খুঁজুন।',trackKey:'আবেদন ট্র্যাকিং',trackBox:'ট্র্যাকিং আইডি দিয়ে খুঁজুন',trackDesc:'আবেদন রসিদে থাকা ট্র্যাকিং আইডিটি লিখুন।',trackLabel:'আবেদন / ট্র্যাকিং আইডি',trackPlaceholder:'ট্র্যাকিং আইডি লিখুন',trackBtn:'অবস্থা দেখুন',recover:'মোবাইল নম্বর দিয়ে খুঁজুন',recoverDesc:'ট্র্যাকিং আইডি হারিয়েছেন? রেজিস্টার্ড মোবাইল নম্বর দিয়ে খুঁজুন।',mobile:'রেজিস্টার্ড মোবাইল নম্বর',mobilePlace:'১০ সংখ্যার মোবাইল নম্বর',find:'আবেদন খুঁজুন',note:'আবেদনে ব্যবহৃত নম্বরটি দিন। আধার নম্বর দেওয়ার প্রয়োজন নেই।',how:'সহজ তিনটি ধাপ',step1:'ট্র্যাকিং আইডি বা মোবাইল নম্বর লিখুন',step2:'সার্চ বাটনে ক্লিক করুন',step3:'অবস্থা এবং উপলব্ধ নথি দেখুন',support:'গ্রাহক সহায়তা',supportSub:'আবেদন, নথি ও ট্র্যাকিং সংক্রান্ত সাহায্যের জন্য যোগাযোগ করুন।',supportKey:'আমরা সাহায্যের জন্য আছি',wa:'হোয়াটসঅ্যাপ সহায়তা',waDesc:'আপনার সার্ভিসের বিষয়ে আমাদের সঙ্গে চ্যাট করুন।',waAction:'হোয়াটসঅ্যাপ খুলুন',email:'ইমেল সহায়তা',emailDesc:'সহায়তার জন্য আমাদের ইমেল পাঠান।',emailAction:'ইমেল পাঠান',quickTrack:'আবেদন ট্র্যাকিং',quickTrackDesc:'আপনার আবেদনের অবস্থা ও উপলব্ধ রসিদ দেখুন।',quickTrackAction:'আবেদন ট্র্যাক করুন',assistant:'হেল্প অ্যাসিস্ট্যান্ট',assistantDesc:'PAN, Voter, PVC ও সাধারণ প্রশ্নে সাহায্য পাবেন। ব্যক্তিগত আবেদন তথ্য এখানে দেখা যায় না।',assistantHint:'দ্রুত প্রশ্ন',askPan:'প্যান সার্ভিস',askVoter:'ভোটার সার্ভিস',askTracking:'আবেদন ট্র্যাকিং',askDocuments:'প্রয়োজনীয় নথি',askPlace:'সার্ভিস বা ট্র্যাকিং সম্পর্কে প্রশ্ন করুন…',send:'পাঠান',reviewCta:'আমাদের সার্ভিস সম্পর্কে মতামত আছে?',reviewCtaDesc:'পাবলিক রিভিউ পেজে আপনার অভিজ্ঞতা জানান।',writeReview:'রিভিউ লিখুন',reviews:'ওয়েবসাইট রিভিউ',reviewsSub:'আপনার অভিজ্ঞতা জানান এবং গ্রাহকদের মন্তব্য পড়ুন।',reviewsKey:'আপনার মতামত গুরুত্বপূর্ণ',reviewForm:'আপনার অভিজ্ঞতা লিখুন',reviewFormDesc:'জমা দেওয়ার পরে আপনার রিভিউ প্রকাশ্যে দেখা যেতে পারে।',name:'আপনার নাম',namePlace:'আপনার নাম লিখুন',rating:'রেটিং',review:'আপনার মতামত',reviewPlace:'SOUMIK ONLINE সম্পর্কে আপনার অভিজ্ঞতা লিখুন…',submit:'রিভিউ জমা দিন',share:'রিভিউ পেজ শেয়ার করুন',customerFeedback:'পাবলিক ওয়েবসাইট রিভিউ',customerFeedbackDesc:'উপলব্ধ সাম্প্রতিক পাবলিক রিভিউ।',reviewNote:'পাবলিক রিভিউতে আধার নম্বর, পাসওয়ার্ড, OTP বা ব্যক্তিগত তথ্য লিখবেন না।'},
+    hi:{track:'अपने आवेदन की स्थिति देखें',trackSub:'अपने आवेदन की उपलब्ध नवीनतम स्थिति देखें या खोई हुई ट्रैकिंग आईडी खोजें।',trackKey:'आवेदन ट्रैकिंग',trackBox:'ट्रैकिंग आईडी से खोजें',trackDesc:'आवेदन रसीद पर दी गई ट्रैकिंग आईडी दर्ज करें।',trackLabel:'आवेदन / ट्रैकिंग आईडी',trackPlaceholder:'ट्रैकिंग आईडी दर्ज करें',trackBtn:'स्थिति देखें',recover:'मोबाइल नंबर से खोजें',recoverDesc:'ट्रैकिंग आईडी खो गई है? पंजीकृत मोबाइल नंबर से खोजें।',mobile:'पंजीकृत मोबाइल नंबर',mobilePlace:'10 अंकों का मोबाइल नंबर',find:'आवेदन खोजें',note:'आवेदन में उपयोग किया गया नंबर दर्ज करें। आधार नंबर आवश्यक नहीं है।',how:'तीन आसान चरण',step1:'ट्रैकिंग आईडी या मोबाइल नंबर भरें',step2:'खोज बटन दबाएँ',step3:'स्थिति और उपलब्ध दस्तावेज देखें',support:'ग्राहक सहायता',supportSub:'आवेदन, दस्तावेज और ट्रैकिंग में सहायता के लिए संपर्क करें।',supportKey:'हम आपकी मदद के लिए हैं',wa:'व्हाट्सऐप सहायता',waDesc:'अपने सेवा अनुरोध के लिए हमसे चैट करें।',waAction:'व्हाट्सऐप खोलें',email:'ईमेल सहायता',emailDesc:'सहायता के लिए हमें ईमेल भेजें।',emailAction:'ईमेल भेजें',quickTrack:'आवेदन ट्रैकिंग',quickTrackDesc:'आवेदन की स्थिति और उपलब्ध रसीद देखें।',quickTrackAction:'आवेदन ट्रैक करें',assistant:'हेल्प असिस्टेंट',assistantDesc:'PAN, Voter, PVC और सामान्य प्रश्नों के लिए सहायता। निजी आवेदन डेटा उपलब्ध नहीं है।',assistantHint:'त्वरित प्रश्न',askPan:'PAN सेवाएँ',askVoter:'वोटर सेवाएँ',askTracking:'आवेदन ट्रैकिंग',askDocuments:'ज़रूरी दस्तावेज',askPlace:'सेवाओं या ट्रैकिंग के बारे में पूछें…',send:'भेजें',reviewCta:'हमारी सेवा पर आपकी राय?',reviewCtaDesc:'सार्वजनिक रिव्यू पेज पर अपना अनुभव साझा करें।',writeReview:'रिव्यू लिखें',reviews:'वेबसाइट रिव्यू',reviewsSub:'अपना अनुभव साझा करें और ग्राहकों की प्रतिक्रियाएँ पढ़ें।',reviewsKey:'आपकी राय महत्वपूर्ण है',reviewForm:'अपना अनुभव साझा करें',reviewFormDesc:'जमा करने के बाद आपका रिव्यू सार्वजनिक दिखाई दे सकता है।',name:'आपका नाम',namePlace:'अपना नाम लिखें',rating:'रेटिंग',review:'आपकी समीक्षा',reviewPlace:'SOUMIK ONLINE के साथ अपना अनुभव लिखें…',submit:'रिव्यू जमा करें',share:'रिव्यू पेज साझा करें',customerFeedback:'सार्वजनिक वेबसाइट समीक्षाएँ',customerFeedbackDesc:'उपलब्ध हाल की सार्वजनिक समीक्षाएँ।',reviewNote:'सार्वजनिक रिव्यू में आधार नंबर, पासवर्ड, OTP या निजी जानकारी न लिखें।'}
   };
   const t=k=>(copy[(typeof currentLanguage==='string'&&currentLanguage)||sessionStorage.getItem('soumik_lang')||'en']||copy.en)[k]||copy.en[k]||k;
   const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -11734,7 +11772,7 @@ if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once
     const rows=(Array.isArray(result.reviews)?result.reviews:[]).slice(0,pageSize);
     const pending=rows.filter(r=>!r.is_published).length;
     const overview=node('section','','so96-refund-card');
-    overview.append(node('h3',result.total+' reviews · '+result.pending+' hidden / pending'),node('p','New verified reviews are public with an automatic reply. You can edit the reply or hide spam/private information.'));
+    overview.append(node('h3',result.total+' reviews · '+result.pending+' hidden / pending'),node('p','Public reviews are published with an automatic reply. Emails are not identity-verified. You can edit the reply or hide spam/private information.'));
     const controls=node('div','','so96-refund-actions');
     controls.append(btn('Refresh',()=>render()));if(offset>0)controls.append(btn('Previous',()=>{offset=Math.max(0,offset-pageSize);render()}));if(result.reviews.length>pageSize)controls.append(btn('Next',()=>{offset+=pageSize;render()}));overview.append(controls);
     body.replaceChildren(overview);
@@ -11783,3 +11821,111 @@ dialog.so96-refund-dialog[open]{overscroll-behavior:contain;touch-action:pan-y;o
 .so99-id-controls a{font-size:12px;color:#0a5db2;text-decoration:underline}
 #manual-owner-section>button+button{margin-left:8px}
 </style>
+
+<script id="so103-customer-feedback">
+(()=>{
+'use strict';
+const W=window,D=document;
+const isOwner=()=>typeof admin!=='undefined'&&admin===true;
+const node=(tag,text='',cls='')=>{const e=D.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
+const btn=(label,handler,cls='btn outline')=>{const e=node('button',label,cls);e.type='button';e.onclick=handler;return e};
+const show=(title,cls)=>{
+ const d=node('dialog','', 'so96-refund-dialog '+cls);
+ const h=node('header','','so96-refund-header'),name=node('h2',title),x=btn('×',()=>d.close());
+ x.setAttribute('aria-label','Close');h.append(name,x);
+ const body=node('div','','so96-refund-body');d.append(h,body);D.body.append(d);
+ d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();return {d,body};
+};
+const hex=bytes=>[...bytes].map(x=>x.toString(16).padStart(2,'0')).join('');
+const digest=async token=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))));
+async function ownerRPC(name,args){
+ if(!isOwner())throw Error('Owner login required.');
+ W.soumikSupabaseReady?.();if(!W.soumikSupabase)throw Error('Service connection unavailable.');
+ const {data,error}=await W.soumikSupabase.rpc(name,args);
+ if(error)throw Error(error.code==='42501'?'Owner login and MFA required.':'Customer feedback service unavailable.');
+ if(!data?.success)throw Error(data?.error||'Customer feedback request unavailable.');return data;
+}
+W.so103FeedbackManager=async function(){
+ if(!isOwner())return;
+ const current=D.querySelector('dialog.so103-owner-feedback');if(current){current.close();current.remove()}
+ const {d,body}=show('Customer Feedback','so103-owner-feedback');
+ const controls=node('div','','so96-refund-card'),search=node('input');search.type='search';search.placeholder='Search tracking ID or applicant';search.maxLength=100;search.setAttribute('aria-label','Search applications');
+ const searchBtn=btn('Search',()=>{offset=0;render()});
+ search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();offset=0;render()}});
+ const subtitle=node('p','Send a private feedback link to an applicant through WhatsApp. Feedback is not published on the website.');
+ controls.append(subtitle,search,searchBtn);
+ const result=node('div');body.append(controls,result);
+ let offset=0,seq=0;const size=50;
+ async function render(){
+  const n=++seq;result.replaceChildren(node('p','Loading applications…','so96-refund-alert'));
+  try{
+   const data=await ownerRPC('so100_3_owner_feedback_list',{p_offset:offset,p_search:search.value.trim()});
+   if(!d.isConnected||n!==seq)return;
+   const entries=Array.isArray(data.applications)?data.applications:[];
+   result.replaceChildren(node('p',String(data.received||0)+' private feedback received'));
+   const nav=node('div','','so96-refund-actions');if(offset>0)nav.append(btn('Previous',()=>{offset=Math.max(0,offset-size);render()}));if(entries.length>size)nav.append(btn('Next',()=>{offset+=size;render()}));nav.append(btn('Refresh',()=>render()));result.append(nav);
+   if(!entries.length)result.append(node('p','No applications found.'));
+   for(const row of entries.slice(0,size)){
+    const card=node('section','','so96-refund-card so103-feedback-card');card.append(node('h3',String(row.applicant||'Customer')),node('p','Tracking ID: '+String(row.tracking_id)),node('small','Feedback: '+String(row.feedback_status)));
+    if(row.feedback_at){card.append(node('p','Rating: '+String(row.rating)+'/5 · '+new Date(row.feedback_at).toLocaleDateString('en-IN')),node('p',String(row.feedback||'No written feedback.')))}
+    else{
+     const box=node('div','','so103-feedback-links'),status=node('p');
+     const create=btn(row.feedback_status==='Link created'?'Create new link':'Create WhatsApp feedback link',async()=>{
+      if(create.disabled)return;
+      if(row.feedback_status==='Link created'&&!W.confirm('Create a new link? The previous link will stop working.'))return;
+      create.disabled=true;status.textContent='Creating link…';
+      try{
+       const token=hex(crypto.getRandomValues(new Uint8Array(32))),hash=await digest(token);
+       const out=await ownerRPC('so100_3_owner_feedback_link',{p_tracking:row.tracking_id,p_hash:hash});
+       if(!d.isConnected)return;
+       const mobile=String(out.mobile||'');if(!/^[6-9][0-9]{9}$/.test(mobile))throw Error('No valid mobile number.');
+       const url=new URL('https://soumik-online.github.io/');url.hash='customer-feedback='+token;
+       const message='Hello! Thank you for choosing SOUMIK ONLINE. Please share your feedback about your application using this private link:\n'+url.href+'\nআপনার পরিষেবা সম্পর্কে মতামত দিন। লিংকটি ৩০ দিন বৈধ।';
+       const wa=node('a','Open WhatsApp','btn green');wa.href='https://wa.me/91'+mobile+'?text='+encodeURIComponent(message);wa.target='_blank';wa.rel='noopener noreferrer';
+       const copy=btn('Copy feedback link',async()=>{try{await navigator.clipboard.writeText(url.href);status.textContent='Link copied.'}catch(_){status.textContent='Use Open WhatsApp to share the link.'}});
+       box.replaceChildren(wa,copy);status.textContent='Link ready. Open WhatsApp and send the message manually. Valid for 30 days.';
+       row.feedback_status='Link created';create.textContent='Create new link';
+      }catch(e){status.textContent=e.message||'Could not create link.'}
+      finally{create.disabled=false}
+     },'btn');
+     card.append(create,box,status);
+    }
+    result.append(card);
+   }
+  }catch(e){if(d.isConnected&&n===seq)result.replaceChildren(node('p',e.message,'so96-refund-alert error'))}
+ }
+ await render();
+};
+function mountOwner(){
+ if(!isOwner())return;
+ const sidebar=D.querySelector('.so28-sidebar');
+ if(!sidebar||sidebar.querySelector('[data-so103-feedback]'))return;
+ const b=btn('💬 Customer Feedback',W.so103FeedbackManager);b.dataset.so103Feedback='1';
+ const review=sidebar.querySelector('[data-so98-review]');if(review)review.after(b);else sidebar.append(b);
+}
+function openFeedback(){
+ const params=new URLSearchParams(location.hash.slice(1)),token=params.get('customer-feedback');
+ if(token===null||D.querySelector('dialog.so103-guest-feedback'))return;
+ const {d,body}=show('Customer Feedback','so103-guest-feedback');
+ const clean=()=>{if(new URLSearchParams(location.hash.slice(1)).get('customer-feedback')===token){const u=new URL(location.href);u.hash='';history.replaceState(null,'',u.href)}};
+ d.addEventListener('close',clean,{once:true});
+ if(!/^[a-f0-9]{64}$/.test(token)){body.append(node('p','This feedback link is invalid. Please ask SOUMIK ONLINE for a new one.'));return}
+ const lang=D.getElementById('lang')?.value;
+ const t=lang==='bn'?{lead:'আপনার পরিষেবার অভিজ্ঞতা কেমন ছিল? এই মতামত শুধু Owner দেখতে পাবেন।',rating:'রেটিং',select:'রেটিং নির্বাচন করুন',comment:'মতামত (ঐচ্ছিক)',place:'আপনার অভিজ্ঞতা লিখুন…',send:'ফিডব্যাক পাঠান',thanks:'ধন্যবাদ! আপনার ফিডব্যাক গ্রহণ করা হয়েছে।'}:lang==='hi'?{lead:'सेवा का अनुभव कैसा रहा? आपकी प्रतिक्रिया केवल Owner देख सकते हैं।',rating:'रेटिंग',select:'रेटिंग चुनें',comment:'प्रतिक्रिया (वैकल्पिक)',place:'अपना अनुभव लिखें…',send:'प्रतिक्रिया भेजें',thanks:'धन्यवाद! आपकी प्रतिक्रिया प्राप्त हुई।'}:{lead:'How was your service experience? Your feedback is private and only visible to the Owner.',rating:'Rating',select:'Select your rating',comment:'Feedback (optional)',place:'Tell us about your experience…',send:'Submit Feedback',thanks:'Thank you! Your feedback has been received.'};
+ const form=node('form','','so103-feedback-form'),intro=node('p',t.lead),rl=node('label',t.rating),rating=node('select');rating.required=true;
+ const placeholder=node('option',t.select);placeholder.value='';rating.append(placeholder);
+ for(let i=5;i>=1;i--){const option=node('option','★'.repeat(i)+' '+i+'/5');option.value=String(i);rating.append(option)}
+ rl.append(rating);
+ const fl=node('label',t.comment),feedback=node('textarea');feedback.maxLength=1000;feedback.rows=5;feedback.placeholder=t.place;fl.append(feedback);
+ const submit=node('button',t.send,'btn');submit.type='submit';const notice=node('p');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
+ form.append(intro,rl,fl,submit,notice);body.append(form);
+ form.onsubmit=async e=>{e.preventDefault();if(submit.disabled)return;submit.disabled=true;try{
+   await W.so100ReviewCall({action:'feedback_submit',token,rating:Number(rating.value),feedback:feedback.value});
+   clean();body.replaceChildren(node('h3',t.thanks),btn('Close',()=>d.close()));
+  }catch(err){notice.textContent=err.message||'Feedback could not be sent.';submit.disabled=false}};
+}
+function start(){new MutationObserver(mountOwner).observe(D.body,{childList:true,subtree:true});mountOwner();openFeedback()}
+if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',start,{once:true});else start();
+W.addEventListener('hashchange',openFeedback);
+})();
+</script>
