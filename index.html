@@ -2329,7 +2329,7 @@ if(adm)return `<div class="soumik-owner-application-list">${arr.length?arr.map(a
 const id=encodeURIComponent(a.id),status=String(a.status||'Submitted'),payment=String(a.paymentStatus||'PENDING');
 const paid=payment==='PAID'||payment==='CASH_CONFIRMED';
 if(window.so72OwnerTestComplete?.(a))return window.so72TestCard(a);
-if(so67Cancelled(a))return `<article class="soumik-owner-app-card"><div><strong>${esc(a.id)}</strong><p>${esc(a.fullName||'—')} · Cancelled — Locked</p></div><button class="btn mini red" onclick="so52DeleteConfirm(decodeURIComponent('${id}'))">🗑 Delete</button></article>`;
+if(so67Cancelled(a))return `<article class="soumik-owner-app-card"><div><strong>${esc(a.id)}</strong><p>${esc(a.fullName||'—')} · Cancelled — Locked</p></div><div class="actions"><button class="btn mini outline" onclick="so96OpenOwnerRefund(decodeURIComponent('${id}'))">↩ Refund</button><button class="btn mini red" onclick="so52DeleteConfirm(decodeURIComponent('${id}'))">🗑 Delete</button></div></article>`;
 return `<article class="soumik-owner-app-card"><div class="soumik-owner-app-info"><div class="soumik-owner-app-fields"><div><small>TRACKING ID</small><strong class="soumik-owner-track">${esc(a.id)}</strong><button class="btn mini outline" type="button" onclick="so60CopyTracking(decodeURIComponent('${id}'),this)">📋 Copy ID</button></div><div><small>SERVICE</small><b>${esc(SERVICES[a.type]?.name||a.type||'—')}</b></div><div><small>APPLICANT</small><b>${esc(a.fullName||'—')}</b></div><div><small>DATE</small><b>${esc(String(a.date||'').slice(0,10)||'—')}</b></div><div><small>STATUS</small><span class="pill ${esc(status.replace(/ /g,'-'))}">${esc(status)}</span></div></div><button type="button" class="btn mini so64-app-message" onclick="soumikOpenReferenceEditor(decodeURIComponent('${id}'))">🔔 Write Message / Notification</button><p class="soumik-owner-payline">${payment.startsWith('CASH')?'💵 Cash Payment':'💳 Online Payment'} — ${esc(payment)}</p><div class="soumik-owner-receiptbox"><b>PAYMENT RECEIPT</b><div class="soumik-owner-action-grid"><button class="btn green mini" onclick="openReceipt(decodeURIComponent('${id}'))">📄 Receipt / PDF</button><button class="btn mini" onclick="soumikOwnerPaymentShare('${id}','email')">✉️ Email Receipt Details</button><button class="btn outline mini" onclick="soumikOwnerPaymentShare('${id}','whatsapp')">🟢 WhatsApp Receipt Details</button><button class="btn outline mini" onclick="openReceipt(decodeURIComponent('${id}'))">📤 View / Share PDF</button><button class="btn green mini so60-wa-pdf" type="button" onclick="so60ShareReceiptWhatsApp(decodeURIComponent('${id}'))">📎 Share PDF via WhatsApp</button></div></div></div><div class="soumik-owner-app-actions"><button class="btn mini" onclick="openReceipt(decodeURIComponent('${id}'))">📄 View / PDF</button><button class="btn mini outline" onclick="soumikShareUpdate(decodeURIComponent('${id}'),'whatsapp')">🟢 WhatsApp Status</button><button class="btn mini so60-wa-pdf" type="button" onclick="so60ShareReceiptWhatsApp(decodeURIComponent('${id}'))">📎 Share Paid PDF</button><button class="btn mini outline" onclick="soumikShareUpdate(decodeURIComponent('${id}'),'email')">✉️ Email Status</button><label class="soumik-owner-status-label">⚙ Update status<select id="status_${esc(a.id)}" onchange="soumikInstantStatus(this,decodeURIComponent('${id}'))" aria-label="Update application status for ${esc(a.id)}">${ADMIN_STATUSES.map(st=>`<option value="${esc(st)}" ${status===st?'selected':''} ${st==='Payment Pending'&&paid?'disabled':''}>${statusIcon(st)} ${esc(st)}${st==='Payment Pending'&&paid?' — payment already confirmed':''}</option>`).join('')}</select></label><span class="soumik-status-save-hint">✓ Selecting a status saves automatically</span><button class="btn mini outline" onclick="soumikShowHistory(decodeURIComponent('${id}'))">🕒 Timeline</button><button class="btn mini outline" onclick="soumikOwnerEditApplication(decodeURIComponent('${id}'))">✏️ Edit</button><button class="btn mini outline" onclick="soumikShowPayment(decodeURIComponent('${id}'))">💳 Payment</button><button class="btn mini so52-delete-action" onclick="so52DeleteConfirm(decodeURIComponent('${id}'))">🗑 Delete</button><button class="btn mini" onclick="soumikOpenReferenceEditor(decodeURIComponent('${id}'))">📨 Reference / Message</button><details class="soumik-owner-more"><summary>📂 More Actions</summary><button class="btn mini outline" onclick="adminPdfSlots(decodeURIComponent('${id}'))">📄 3 PDFs</button><button class="btn mini outline" onclick="soumikShowPayment(decodeURIComponent('${id}'))">💳 View Payment</button><button class="btn mini outline" onclick="so60CopyTracking(decodeURIComponent('${id}'),this)">📋 Copy Tracking ID</button><button class="btn mini outline" onclick="window.print()">🖨 Print / Save PDF</button></details></div></article>`;
 }).join(''):'<div class="panel">No applications found for the selected filter.</div>'}</div>`;
 return (function originalCustomerTable(){
@@ -8297,7 +8297,7 @@ decorateAll();
   if(typeof admin==='undefined'||!admin)return alert('Owner login required');
   const a=state.applications.find(x=>String(x.id)===String(id));
   if(!a)return alert('Application not found');
-  const el=modal('<div class="so62-delete-icon" aria-hidden="true">🗑</div><h2 id="so62-delete-title">Permanently delete application?</h2><p class="so62-delete-id">Tracking ID: <strong>'+safe(id)+'</strong></p><p>This permanently removes the application from the database and dashboard. Payment accounting records are retained. This cannot be undone.</p><label for="so52-delete-id">Paste the Tracking ID to confirm</label><input type="text" id="so52-delete-id" autocomplete="off" spellcheck="false" placeholder="'+safe(id)+'"><p class="so52-error" role="alert" id="so52-delete-error"></p><div class="so52-actions"><button class="so52-secondary" type="button" id="so52-delete-cancel">Cancel</button><button class="so52-danger" type="button" id="so52-delete-do" disabled>Permanently Delete</button></div>');
+  const el=modal('<div class="so62-delete-icon" aria-hidden="true">🗑</div><h2 id="so62-delete-title">Permanently delete application?</h2><p class="so62-delete-id">Tracking ID: <strong>'+safe(id)+'</strong></p><p>This permanently removes the application from the database and dashboard only if the server permits it. Resolve any pending payment or refund first. Payment accounting records are retained. This cannot be undone.</p><label for="so52-delete-id">Paste the Tracking ID to confirm</label><input type="text" id="so52-delete-id" autocomplete="off" spellcheck="false" placeholder="'+safe(id)+'"><p class="so52-error" role="alert" id="so52-delete-error"></p><div class="so52-actions"><button class="so52-secondary" type="button" id="so52-delete-cancel">Cancel</button><button class="so52-danger" type="button" id="so52-delete-do" disabled>Permanently Delete</button></div>');
   el.classList.add('so62-delete-overlay');
   el.querySelector('[role="dialog"]').setAttribute('aria-labelledby','so62-delete-title');
   const field=el.querySelector('#so52-delete-id'), error=el.querySelector('#so52-delete-error');
@@ -8410,8 +8410,15 @@ window.soumikInstantStatus=async function(select,id){
  }
  select.disabled=true;select.style.opacity='.65';
  try{
-  if(status==='Cancelled'&&!await window.so95ConfirmCancellation(a)){select.value=old;return;}
-  await window.adminSet(id,status);
+  if(status==='Cancelled'){
+   const outcome=await window.so96ConfirmCancellation(a);
+   if(!outcome){select.value=old;return;}
+   const priorNote=a.adminNote;a.adminNote=outcome.reason;
+   let persisted=false;
+   try{await window.adminSet(id,status);const refreshed=state.applications.find(x=>String(x.id)===String(id));persisted=!!refreshed&&so67Cancelled(refreshed);}
+   finally{if(!persisted)a.adminNote=priorNote;}
+   if(persisted&&outcome.refund)await window.so96OpenOwnerRefund(id,{reason:outcome.reason});
+  }else await window.adminSet(id,status);
   if(select.isConnected){const current=state.applications.find(x=>String(x.id)===String(id));select.value=String(current?.status||old);select.dataset.saved=select.value;}
  }catch(err){select.value=old;alert(err.message||'Could not save status');}
  finally{if(select.isConnected){select.disabled=false;select.style.opacity='';}}
@@ -11186,6 +11193,217 @@ window.so95ConfirmCancellation=a=>new Promise(resolve=>{
  document.body.append(d);
  try{d.showModal();keep.focus();}catch(e){d.remove();resolve(false);}
 });
+})();
+</script>
+
+
+<!-- SOUMIK ONLINE V96: refund UI. Requires the refund-management Edge Function. -->
+<style id="so96-refund-style">
+.so96-refund-dialog{width:min(820px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-sizing:border-box;border:1px solid #d8e4f2;border-radius:23px;padding:0;background:#f5f8fc;color:#172d4d;box-shadow:0 30px 100px #0b224b66;overflow:auto;font-family:inherit}
+.so96-refund-dialog::backdrop{background:#0b1d37b8;backdrop-filter:blur(3px)}
+.so96-refund-header{background:linear-gradient(112deg,#08254b,#105da3);color:white;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:23px;border-bottom:4px solid #09b6db}
+.so96-refund-header h2{color:#fff!important;margin:0;font-size:clamp(21px,4vw,29px);letter-spacing:-.025em}.so96-refund-header small{display:block;color:#c8eaff;font-weight:800;font-size:12px;margin-bottom:5px}
+.so96-refund-header button{border:1px solid #ffffff66;background:#ffffff16;color:#fff;border-radius:10px;font-size:20px;width:43px;min-height:43px;cursor:pointer}
+.so96-refund-body{padding:clamp(14px,3vw,24px);display:grid;gap:14px}
+.so96-refund-card,.so96-refund-form,.so96-refund-qr{background:#fff;border:1px solid #dce6f0;border-radius:16px;padding:17px;min-width:0}
+.so96-refund-card h3,.so96-refund-form h3,.so96-refund-qr h3{margin:0 0 8px;color:#173557;font-size:18px}
+.so96-refund-card p,.so96-refund-form p,.so96-refund-qr p{font-size:14px;color:#52657a;line-height:1.5;margin:6px 0}
+.so96-refund-dialog .so96-field{display:grid;gap:6px;font-size:13px;font-weight:750;color:#243c57;margin:13px 0;min-width:0}
+.so96-refund-dialog input:not([type=radio]):not([type=checkbox]),.so96-refund-dialog textarea,.so96-refund-dialog select{display:block;width:100%;box-sizing:border-box;border:1px solid #b9cce0;border-radius:10px;padding:12px;color:#152c49;background:#fff;font:inherit;min-height:44px}
+.so96-refund-dialog input:focus,.so96-refund-dialog textarea:focus,.so96-refund-dialog button:focus-visible{outline:3px solid #4ca9f4;outline-offset:2px}
+.so96-refund-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+.so96-refund-actions button,.so96-refund-actions a{font:inherit;font-size:13px;font-weight:800;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #b9cde1;background:#fff;color:#194775;border-radius:10px;padding:10px 14px;cursor:pointer;text-decoration:none}
+.so96-refund-actions button.primary,.so96-refund-actions a.primary{background:#0768d8;color:#fff;border-color:#0768d8}.so96-refund-actions button.danger{background:#ae2920;border-color:#ae2920;color:#fff}
+.so96-refund-actions button:disabled{opacity:.5;cursor:not-allowed}
+.so96-refund-alert{padding:13px;border-radius:12px;background:#fff4e2;border:1px solid #f4d49e;color:#87500d;font-size:13px;line-height:1.5}
+.so96-refund-alert.error{background:#fff0ef;border-color:#f3b8b6;color:#a62d24}
+.so96-refund-alert.success{background:#e6f7ed;border-color:#a8ddbb;color:#0b7144}
+.so96-refund-status{display:inline-block;font-size:12px;line-height:1.4;border-radius:999px;background:#fff1d4;color:#8a5100;padding:5px 10px;font-weight:850}
+.so96-refund-status.success{background:#dcfce7;color:#087444}
+.so96-refund-amount{font-size:clamp(29px,7vw,42px);color:#0c8155;font-weight:900;letter-spacing:-.03em;margin:5px 0}
+.so96-refund-metadata{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;margin:13px 0}
+.so96-refund-metadata div{border-radius:10px;background:#f2f6fa;padding:10px;overflow-wrap:anywhere}
+.so96-refund-metadata small{display:block;font-size:11px;font-weight:700;color:#526b87;margin-bottom:5px}.so96-refund-metadata strong{font-size:14px;color:#183654}
+.so96-refund-qr{text-align:center}.so96-refund-qr canvas,.so96-refund-qr img{max-width:min(100%,260px);height:auto;display:block;margin:9px auto;image-rendering:pixelated}
+.so96-refund-qr img{image-rendering:auto;max-height:300px;object-fit:contain}
+.so96-refund-options{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.so96-refund-options label{display:flex;align-items:center;gap:8px;border:1px solid #c3d7eb;border-radius:12px;padding:14px;background:#f6faff;font-weight:750;cursor:pointer}
+.so96-refund-check{display:flex;align-items:flex-start;gap:9px;color:#263d57;font-size:13px;line-height:1.5}.so96-refund-check input{margin-top:3px;flex:none}
+.so96-refund-search{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.so96-refund-search .so96-field{flex:1 1 200px;margin:0}
+.so96-refund-list-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;border-top:1px solid #e0e9f2}.so96-refund-list-row:first-child{border-top:0}
+.so96-refund-list-row strong{display:block;overflow-wrap:anywhere}.so96-refund-list-row small{display:block;color:#63758a;font-size:12px;margin-top:4px}
+@media(max-width:500px){.so96-refund-header{padding:17px}.so96-refund-dialog{border-radius:16px}.so96-refund-metadata{grid-template-columns:1fr}.so96-refund-actions button,.so96-refund-actions a{flex:1 1 100%}.so96-refund-options{grid-template-columns:1fr}}
+</style>
+<script id="so96-refund-management">
+(function(){'use strict';
+const W=window,doc=document,owner=()=>typeof admin!=='undefined'&&admin===true;
+const txt=(tag,value='',className='')=>{const n=doc.createElement(tag);n.textContent=String(value??'');if(className)n.className=className;return n};
+const isId=v=>/^[A-Za-z0-9_-]{4,100}$/.test(String(v||''));
+const isToken=v=>/^[a-f0-9]{64}$/.test(String(v||''));
+const vpa=v=>String(v||'').trim().toLowerCase();
+const validVpa=v=>/^[a-z0-9][a-z0-9._-]{0,99}@[a-z0-9][a-z0-9.-]{0,63}$/.test(vpa(v));
+const amountValid=v=>Number.isSafeInteger(v)&&v>0&&v<=10000000;
+const money=v=>amountValid(v)?new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:2}).format(v/100):'Unavailable';
+const formatDate=v=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'})+' IST':'—';
+const labels={DETAILS_REQUESTED:'Awaiting refund details',DETAILS_RECEIVED:'Refund details received',SCHEDULED:'Refund scheduled',PROCESSING:'Refund processing',REFUNDED:'Refund completed'};
+const showStatus=r=>labels[r?.status]||'Status unavailable';
+const notify=(n,msg,type='')=>{n.className='so96-refund-alert'+(type?' '+type:'');n.textContent=msg;n.hidden=!msg};
+const actions=()=>txt('div','','so96-refund-actions');
+const button=(label,fn,variant='')=>{let b=txt('button',label,variant);b.type='button';b.onclick=fn;return b};
+const inputField=(label,type='text',placeholder='')=>{const box=txt('label',label,'so96-field'),i=doc.createElement('input');i.type=type;i.placeholder=placeholder;box.append(i);return {box,i}};
+const noteField=(label,placeholder='')=>{const box=txt('label',label,'so96-field'),i=doc.createElement('textarea');i.rows=3;i.maxLength=500;i.placeholder=placeholder;box.append(i);return {box,i}};
+const checkField=label=>{const box=txt('label','','so96-refund-check'),i=doc.createElement('input');i.type='checkbox';box.append(i,txt('span',label));return {box,i}};
+const card=(title='')=>{const c=txt('section','','so96-refund-card');if(title)c.append(txt('h3',title));return c};
+const meta=rows=>{const g=txt('div','','so96-refund-metadata');for(const [key,val] of rows){const r=txt('div');r.append(txt('small',key),txt('strong',val||'—'));g.append(r)}return g};
+const dateInput=iso=>{if(!iso||!Number.isFinite(Date.parse(iso)))return '';const d=new Date(Date.parse(iso)+330*60000);return d.toISOString().slice(0,16)};
+const dateISO=value=>{const f=String(value||'');if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(f))return null;const n=new Date(f+':00+05:30');return Number.isFinite(n.valueOf())?n.toISOString():null};
+function openDialog(title){
+ const old=doc.querySelector('dialog.so96-refund-dialog[open]');if(old){old.close();old.remove()}
+ const d=txt('dialog','','so96-refund-dialog'),head=txt('header','','so96-refund-header'),titleBox=txt('div'),h=txt('h2',title);h.id='so96-refund-title';d.setAttribute('aria-labelledby',h.id);titleBox.append(txt('small','SOUMIK ONLINE'),h);const x=button('×',()=>{d.close();d.remove()});x.setAttribute('aria-label','Close');
+ const body=txt('div','','so96-refund-body');head.append(titleBox,x);d.append(head,body);doc.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();return {d,body};
+}
+async function api(action,fields={},ownerOnly=false){
+ if(ownerOnly&&!owner())throw Error('Owner login required.');
+ W.soumikSupabaseReady?.();const db=W.soumikSupabase;if(!db)throw Error('Refund service connection unavailable.');
+ if(ownerOnly){const auth=await db.auth.getUser();if(auth.error||!auth.data?.user)throw Error('Please sign in as Owner.')}
+ const {data,error}=await db.functions.invoke('refund-management',{body:{action,...fields}});
+ if(error||data?.error){
+  let message=data?.error||'Refund service could not confirm this action.';
+  try{const response=error?.context;const status=response?.status;
+   if(status===404||status===503)message='Refund service is not available yet. Please contact support or try again later.';
+   else if(response){const p=await response.clone().json();if(typeof p.error==='string')message=p.error.slice(0,250);}
+  }catch(_){}
+  throw Error(message);
+ }
+ if(data?.success!==true)throw Error('Refund service did not confirm this action.');
+ return data;
+}
+async function run(btn,message,work,success){if(btn.disabled)return;const original=btn.textContent;btn.disabled=true;btn.textContent='Please wait…';notify(message,'');try{const data=await work();success?.(data)}catch(e){notify(message,e?.message||'Unable to complete the request.','error')}finally{btn.disabled=false;btn.textContent=original}}
+function refundRef(r){return isId(r?.tracking_id)?r.tracking_id:''}
+function buildUPI(r){
+ if(!amountValid(r?.amount_paise)||!validVpa(r?.recipient_upi_id)||!refundRef(r))throw Error('Verified refund details are incomplete.');
+ const q=new URLSearchParams({pa:vpa(r.recipient_upi_id),pn:String(r.recipient_name||'Refund recipient').slice(0,80),am:(r.amount_paise/100).toFixed(2),cu:'INR',tn:('SOUMIK ONLINE refund '+r.tracking_id).slice(0,80)});
+ return 'upi://pay?'+q.toString().replace(/\+/g,'%20');
+}
+function parseQR(raw){
+ const u=new URL(String(raw||'').trim());
+ if(u.protocol!=='upi:'||u.hostname.toLowerCase()!=='pay'||u.username||u.password||u.hash||u.searchParams.getAll('pa').length!==1)throw Error('Not a supported UPI payment QR.');
+ const id=vpa(u.searchParams.get('pa'));if(!validVpa(id))throw Error('Valid UPI ID not found in QR.');
+ return {upi:id,name:String(u.searchParams.get('pn')||'').slice(0,100)};
+}
+function drawQR(canvas,message){const q=W.soumikReceiptQR?.(message);if(!q)throw Error('QR generator unavailable.');const n=q.getModuleCount(),scale=Math.max(4,Math.floor(260/(n+8)));canvas.width=canvas.height=(n+8)*scale;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#000';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))ctx.fillRect((x+4)*scale,(y+4)*scale,scale,scale);}
+function ownerQR(r){
+ const qr=txt('section','','so96-refund-qr');qr.append(txt('h3','Fixed-amount Refund QR'),txt('div',money(r.amount_paise),'so96-refund-amount'));
+ try{
+  const uri=buildUPI(r),canvas=doc.createElement('canvas');canvas.setAttribute('aria-label','UPI refund QR for '+money(r.amount_paise));drawQR(canvas,uri);qr.append(canvas,meta([['Recipient UPI ID',vpa(r.recipient_upi_id)],['Recipient name (customer supplied)',r.recipient_name]]));
+  const controls=actions();controls.append(button('Copy UPI ID',async()=>{try{await navigator.clipboard.writeText(vpa(r.recipient_upi_id));W.soumikNotify?.('UPI ID copied.','success')}catch(_){W.soumikNotify?.('Unable to copy; select the UPI ID manually.','warning')}}));
+  // Scan or copy only. Do not launch a payment app automatically.
+  qr.append(controls,txt('div','Check the bank-verified payee name and exact amount in your UPI app. If you already sent the refund, do not pay again.','so96-refund-alert'));
+ }catch(e){qr.append(txt('p',e.message))}
+ return qr;
+}
+function refundOverview(r){
+ const c=card('Refund summary');const badge=txt('span',showStatus(r),'so96-refund-status'+(r.status==='REFUNDED'?' success':''));c.append(badge,txt('div',money(r.amount_paise),'so96-refund-amount'),meta([['Tracking ID',r.tracking_id],['Original payment',r.payment_source],['Expected refund',formatDate(r.due_at)],['Refund completed',formatDate(r.paid_at)],['Transaction reference',r.refund_utr||'—'],['Payment method',r.details_method||'—']]));return c;
+}
+W.so96OwnerRefunds=async function(){
+ if(!owner())return;const {body}=openDialog('Refund Management');
+ const top=card('Find an application'),field=inputField('Tracking ID','text','Enter application tracking ID'),area=actions(),msg=txt('p','','so96-refund-alert');msg.hidden=true;field.i.maxLength=100;
+ const find=button('Open Refund',()=>{const id=field.i.value.trim();if(!isId(id)){notify(msg,'Enter a valid Tracking ID.','error');return}W.so96OpenOwnerRefund(id)},'primary');
+ area.append(find,button('Refresh list',()=>W.so96OwnerRefunds()));top.append(field.box,area,msg);body.append(top);
+ const list=card('Refund requests');body.append(list);list.append(txt('p','Loading refund requests…'));
+ try{const data=await api('owner_list',{},true);if(!body.isConnected)return;list.replaceChildren(txt('h3','Refund requests'));
+  if(!Array.isArray(data.refunds))throw Error('Invalid refund list.');
+  if(!data.refunds.length){list.append(txt('p','No refund requests yet. Use a cancelled paid application to start one.'));return;}
+  for(const r of data.refunds){if(!refundRef(r))continue;const row=txt('div','','so96-refund-list-row'),info=txt('div');info.append(txt('strong',r.tracking_id+' · '+money(r.amount_paise)),txt('small',showStatus(r)+' · '+formatDate(r.due_at)));const a=actions();a.append(button('View Refund',()=>W.so96OpenOwnerRefund(r.tracking_id),'primary'));row.append(info,a);list.append(row)}
+ }catch(e){list.replaceChildren(txt('h3','Refund requests'),txt('div',e.message,'so96-refund-alert error'))}
+};
+W.so96OpenOwnerRefund=async function(id,intent={}){
+ if(!owner()||!isId(id))return;
+ const {body,d}=openDialog('Refund Management');const back=actions();back.append(button('All Refunds',()=>W.so96OwnerRefunds()));body.append(back,txt('div','Loading verified payment and refund details…','so96-refund-alert'));
+ const render=async()=>{
+  try{const data=await api('owner_get',{tracking_id:id},true);if(!body.isConnected)return;body.replaceChildren(back);
+   const current=data.refund;
+   if(!current){
+    const candidate=data.candidate,c=card('Create refund request');body.append(c);
+    if(candidate?.eligible!==true||!amountValid(candidate.amount_paise)){c.append(txt('div',String(candidate?.reason||'No eligible confirmed payment is available for this application.'),'so96-refund-alert'));return;}
+    c.append(txt('div',money(candidate.amount_paise),'so96-refund-amount'),meta([['Tracking ID',id],['Original payment',candidate.payment_source]]),txt('p','The full verified payment will be requested for refund. No money is sent by this action.'));
+    const reason=noteField('Cancellation / refund reason','Explain why the refund is being requested'),due=inputField('Expected refund date and time (IST)','datetime-local'),msg=txt('p','','so96-refund-alert');msg.hidden=true;
+    reason.i.value=String(intent.reason||'').slice(0,500);reason.i.required=true;due.i.value=dateInput(intent.due_at);due.i.required=true;due.i.min=dateInput(new Date());const controls=actions();
+    const request=button('Send Refund Request',()=>{const when=dateISO(due.i.value),why=reason.i.value.trim();if(!why||!when||Date.parse(when)<=Date.now()){notify(msg,'Enter a reason and a future refund date/time.','error');return}run(request,msg,()=>api('owner_request',{tracking_id:id,reason:why,due_at:when},true),()=>render())},'primary');controls.append(request);c.append(reason.box,due.box,controls,msg);return;
+   }
+   const r=current;if(refundRef(r)!==id||!amountValid(r.amount_paise))throw Error('Invalid refund confirmation.');
+   body.append(refundOverview(r));
+   const msg=txt('p','','so96-refund-alert');msg.hidden=true;
+   if(r.status==='REFUNDED'){body.append(txt('div','Refund recorded. Payment accounting remains preserved. This is a record of the Owner’s manual confirmation.','so96-refund-alert success'));return;}
+   const info=card('Refund details');
+   if(r.status==='DETAILS_REQUESTED'){info.append(txt('p','Waiting for the customer to verify their email and submit UPI details.'));const controls=actions();const resend=button('Resend Details Request',()=>run(resend,msg,()=>api('owner_resend',{tracking_id:id},true),()=>notify(msg,'Request queued for notification.','success')));controls.append(resend);info.append(controls);}
+   else{info.append(meta([['Recipient name',r.recipient_name],['UPI ID',r.recipient_upi_id],['Details received',formatDate(r.details_submitted_at)]]));if(r.details_method==='QR'){const view=actions();let original=button('View Original QR',()=>run(original,msg,()=>api('owner_original_qr',{tracking_id:id},true),data=>{try{const u=new URL(data.signed_url);if(u.protocol!=='https:'||u.hostname!==new URL('https://utowfubjmyfixmucoujr.supabase.co').hostname)throw Error();const pic=doc.createElement('img');pic.src=u.href;pic.alt='Original customer QR';pic.style.cssText='max-width:260px;max-height:300px;object-fit:contain;display:block;margin:10px auto';info.querySelector('img')?.remove();info.append(pic);}catch(_){notify(msg,'Original QR unavailable.','error')}}));view.append(original);info.append(view);}}
+   body.append(info);
+   if(['DETAILS_REQUESTED','DETAILS_RECEIVED','SCHEDULED'].includes(r.status)){
+    const schedule=card('Schedule refund'),due=inputField('Expected payment date and time (IST)','datetime-local');due.i.value=dateInput(r.due_at);due.i.min=dateInput(new Date());const controls=actions();const scheduleBtn=button('Save Refund Schedule',()=>{const when=dateISO(due.i.value);if(!when||Date.parse(when)<=Date.now()){notify(msg,'Select a future date/time.','error');return}run(scheduleBtn,msg,()=>api('owner_schedule',{tracking_id:id,due_at:when},true),()=>render())},'primary');controls.append(scheduleBtn);schedule.append(due.box,controls);body.append(schedule);
+   }
+   if(['DETAILS_RECEIVED','SCHEDULED'].includes(r.status)&&validVpa(r.recipient_upi_id)){
+    const start=card('Prepare manual refund');start.append(txt('div','Starting records a payment-in-progress state and locks the recipient details. Only one Owner should send the money.','so96-refund-alert'));
+    const controls=actions(),b=button('Start Refund Payment',()=>run(b,msg,()=>api('owner_start',{tracking_id:id},true),()=>render()),'primary');controls.append(b);start.append(controls);body.append(start);
+   }
+   if(r.status==='PROCESSING'){
+    body.append(ownerQR(r));const finish=card('Record successful refund'),utr=inputField('Refund transaction reference / UTR','text','Enter verified UTR'),paid=inputField('Actual payment date and time (IST)','datetime-local'),checked=checkField('I have verified the actual transfer was completed to this recipient for the exact refund amount.');
+    utr.i.maxLength=80;paid.i.value=dateInput(new Date());paid.i.max=dateInput(new Date());const controls=actions();
+    const complete=button('Confirm Refund Completed',()=>{const reference=utr.i.value.trim().toUpperCase(),when=dateISO(paid.i.value);if(!checked.i.checked||!when||!/^[-A-Z0-9]{6,80}$/.test(reference)||Date.parse(when)>Date.now()+60000){notify(msg,'Enter the real payment reference and time, then confirm the completed transfer.','error');return}run(complete,msg,()=>api('owner_complete',{tracking_id:id,utr:reference,paid_at:when},true),()=>render())},'primary');controls.append(complete);finish.append(utr.box,paid.box,checked.box,controls);body.append(finish);
+   }
+   body.append(msg);
+  }catch(e){if(body.isConnected)body.replaceChildren(back,txt('div',e.message,'so96-refund-alert error'))}
+ };
+ await render();
+};
+async function readQRFile(file){
+ if(!file||!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>3*1024*1024||file.size<=0)throw Error('Upload a JPG, PNG or WEBP image up to 3 MB.');
+ if(typeof W.BarcodeDetector!=='function')return null;
+ let bmp;try{const detector=new W.BarcodeDetector({formats:['qr_code']});bmp=await createImageBitmap(file);const results=await detector.detect(bmp);const values=[...new Set(results.map(x=>x.rawValue))];if(values.length!==1)return null;return parseQR(values[0])}catch(_){return null}finally{bmp?.close?.()}
+}
+const file64=file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(Error('Could not read image.'));reader.readAsDataURL(file)});
+W.so96CustomerRefund=async function(id,initialToken=''){
+ if(!isId(id))return;let token=isToken(initialToken)?initialToken:'';
+ const {body}=openDialog('Refund Details');
+ const sendLink=()=>{
+  body.replaceChildren();const c=card('Verify your registered email'),email=inputField('Application email','email','Enter the email used in your application'),msg=txt('p','','so96-refund-alert');msg.hidden=true;
+  c.append(txt('p','For your privacy, refund details are available only after email verification.'),meta([['Tracking ID',id]]),email.box);
+  const controls=actions();const send=button('Send Secure Verification Link',()=>{const value=email.i.value.trim();if(!value||!email.i.reportValidity()){notify(msg,'Enter the email used in your application.','error');return}run(send,msg,()=>api('customer_send_link',{tracking_id:id,email:value}),()=>notify(msg,'If the application and email match, a secure verification link will be sent. Check your email.','success'))},'primary');controls.append(send);c.append(controls,msg);body.append(c);
+ };
+ const show=async()=>{
+  if(!token){sendLink();return}
+  body.replaceChildren(txt('div','Verifying refund link…','so96-refund-alert'));
+  try{const data=await api('customer_get',{tracking_id:id,token});if(!body.isConnected)return;const r=data.refund;if(refundRef(r)!==id||!amountValid(r.amount_paise))throw Error('Refund information unavailable.');
+   body.replaceChildren(refundOverview(r));
+   if(r.status!=='DETAILS_REQUESTED'){body.append(txt('div',r.status==='REFUNDED'?'Your refund has been recorded as completed.':r.status==='PROCESSING'?'Your refund is being processed.':'Your refund details have been received.','so96-refund-alert success'));return;}
+   const form=card('Submit your UPI details'),name=inputField('Account holder name','text','Enter account holder name'),upi=inputField('UPI ID','text','username@bank'),file=inputField('Upload UPI QR code','file'),msg=txt('p','','so96-refund-alert');msg.hidden=true;
+   name.i.maxLength=100;upi.i.maxLength=165;upi.i.autocomplete='off';upi.i.spellcheck=false;file.i.accept='image/png,image/jpeg,image/webp';
+   let selected='UPI',chosen=null,decoding=false;
+   const options=txt('div','','so96-refund-options');for(const [value,label] of [['UPI','UPI ID'],['QR','Upload QR Code']]){let l=txt('label');let v=doc.createElement('input');v.type='radio';v.name='so96-customer-method';v.value=value;v.checked=value===selected;v.onchange=()=>{if(v.checked){selected=value;file.box.hidden=value!=='QR';file.box.style.display=value==='QR'?'grid':'none';if(value==='UPI'){chosen=null;file.i.value=''}notify(msg,'')}};l.append(v,txt('span',label));options.append(l)}
+   file.box.hidden=true;file.box.style.display='none';
+   file.i.onchange=async()=>{chosen=null;const f=file.i.files?.[0];if(!f)return;decoding=true;try{const value=await readQRFile(f);chosen=f;if(value){upi.i.value=value.upi;if(value.name&&!name.i.value)name.i.value=value.name;notify(msg,'UPI ID read from your QR. Check it carefully before submitting.','success')}else{notify(msg,'QR could not be read on this browser. Enter the UPI ID printed in your payment app. Your uploaded QR will still be available for Owner review.')}}catch(e){file.i.value='';notify(msg,e.message,'error')}finally{decoding=false}};
+   const controls=actions(),submit=button('Submit Refund Details',()=>{const n=name.i.value.trim(),u=vpa(upi.i.value);if(decoding||!n||!validVpa(u)||(selected==='QR'&&!chosen)){notify(msg,'Enter the account holder name and a valid UPI ID; attach a QR image if using QR.','error');return}
+    run(submit,msg,async()=>api('customer_submit_details',{tracking_id:id,token,method:selected,recipient_name:n,recipient_upi_id:u,qr_image:selected==='QR'?await file64(chosen):null}),()=>{body.replaceChildren(card('Refund details submitted'),txt('div','The Owner has received your details. Your refund is not yet complete.','so96-refund-alert success'));token='';})
+   },'primary');controls.append(submit);
+   form.append(txt('p','Enter details belonging to you. Never share your UPI PIN, bank password or OTP.'),options,name.box,upi.box,file.box,controls,msg);body.append(form);
+  }catch(e){token='';sendLink();body.prepend(txt('div',e.message+' Request a fresh verification link if needed.','so96-refund-alert error'))}
+ };
+ await show();
+};
+W.so96ConfirmCancellation=a=>new Promise(resolve=>{
+ const {d,body}=openDialog('Cancel Application');const c=card('Confirm cancellation');c.append(txt('p','Cancelling locks this application. The action cannot be undone.'),meta([['Tracking ID',a.id],['Status',a.status||'Submitted'],['Payment',a.paymentStatus||'Unknown']]));const reason=noteField('Cancellation reason','Enter the reason for cancelling'),msg=txt('p','','so96-refund-alert');msg.hidden=true;reason.i.required=true;
+ const canRefund=W.so61IsVerifiedPaid?.(a)===true,method=doc.createElement('select'),label=txt('label','Refund action after cancellation','so96-field');for(const [value,text] of [['later','Cancel now / manage refund later'],['request','Open refund request after cancellation']]){const option=txt('option',text);option.value=value;method.append(option)}if(canRefund){method.value='request';label.append(method);c.append(label);}
+ const controls=actions();let result=null;controls.append(button('Keep Application',()=>d.close()),button('Confirm Cancellation',()=>{if(!reason.i.value.trim()){notify(msg,'Enter the cancellation reason.','error');return}result={reason:reason.i.value.trim(),refund:canRefund&&method.value==='request'};d.close()},'danger'));c.append(reason.box,txt('div','Cancellation does not transfer or refund money.','so96-refund-alert'),controls,msg);body.append(c);d.addEventListener('close',()=>resolve(result),{once:true});
+});
+function mount(){
+ if(!owner())return;
+ const sidebar=doc.querySelector('.so28-sidebar');if(sidebar&&!sidebar.querySelector('[data-so96-refund]')){const b=button('↩ Refund Management',W.so96OwnerRefunds);b.dataset.so96Refund='1';const pay=Array.from(sidebar.querySelectorAll('button')).find(x=>x.getAttribute('onclick')==='so28ShowPayments()');if(pay)pay.after(b);else sidebar.append(b)}
+}
+function init(){
+ new MutationObserver(mount).observe(doc.body,{childList:true,subtree:true});mount();
+ const url=new URL(location.href),id=url.searchParams.get('refund'),hash=new URLSearchParams(url.hash.slice(1)),token=hash.get('refund_token');
+ if(isId(id)){if(token){url.hash='';history.replaceState({},'',url.pathname+url.search)}setTimeout(()=>W.so96CustomerRefund(id,isToken(token)?token:''),0);}
+}
+if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 </script>
 
