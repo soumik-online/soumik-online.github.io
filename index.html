@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="en" data-so-build="V98.1">
+<html lang="en" data-so-build="V99.0">
  <head>
+  <!-- V99: refund proof archive, local OCR and PAN / EPIC format checks. -->
   <!-- V97: remove a sensitive refund token from the visible URL before other scripts run. -->
   <script id="so97-refund-link-boot">
   (()=>{try{
@@ -2369,7 +2370,7 @@ ${voter&&!voterMobile?field("Mother's Name",'motherName'):''}
 ${panContact||voterMobile?'':field('Date of Birth','dob',true,'date')}
 ${panContact||voterMobile?'':`<label class="field">Gender<select id="gender"><option>Male</option><option>Female</option><option>Other</option></select></label>`}
 ${field('Aadhaar Number','aadhaarNumber',true)}
-${panContact?`<label class="field">PAN Card Number<input id="oldPan" type="text" required maxlength="10" minlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Enter PAN number" value="${esc(draft.oldPan||'')}" oninput="formatPanInput(this)"><small class="muted">Individual PAN: 10 characters; fourth character must be P</small></label>`:service==='pancorrection'?field('Existing PAN Number (if available)','oldPan'):''}
+${panContact?`<label class="field">PAN Card Number<input id="oldPan" type="text" required maxlength="10" minlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Enter PAN number" value="${esc(draft.oldPan||'')}" oninput="formatPanInput(this)"><small class="muted">PAN: five letters, four numbers, one letter (10 characters)</small></label>`:service==='pancorrection'?field('Existing PAN Number (if available)','oldPan'):''}
 ${panContact?field('Old Mobile Number (Optional)','oldMobile',false,'tel'):''}
 ${voterMobile?field('Existing EPIC / Voter Card Number','epicNumber',true):''}
 ${field(panContact||voterMobile?'New Mobile Number to Link':'Mobile Number','mobile',true,'tel')}
@@ -8381,21 +8382,126 @@ decorateAll();
 })();
 </script>
 
+<script id="so99-proof-tools">
+(()=>{
+'use strict';
+const W=window,D=document;
+const MAX_REFUND=3*1024*1024;
+const candidates=(text)=>{
+ const normalized=String(text||'').replace(/\r/g,'').replace(/[：]/g,':');
+ // Only reference-labelled values; don't guess from dates, phones, order IDs or amounts.
+ const refs=new Set();
+ const numeric=/\b(?:UTR(?:\s*(?:no\.?|number|id))?|RRN|UPI\s*(?:transaction\s*)?(?:reference(?:\s*(?:no\.?|number|id))?|ref\.?\s*(?:no\.?|number|id)?|transaction\s*id)|bank\s*(?:reference|ref\.?)\s*(?:no\.?|number|id)?|transaction\s*reference(?:\s*(?:no\.?|number|id))?)\s*[:#-]?\s*((?:\d[ \t-]*){12})(?![ \t-]*\d|[A-Za-z])/gi;
+ for(const m of normalized.matchAll(numeric)){const v=m[1].replace(/\D/g,'');if(v.length===12)refs.add(v)}
+ if(refs.size)return refs.size===1?[...refs][0]:'';
+ const bank=new Set();
+ const alnum=/\b(?:UTR(?:\s*(?:no\.?|number|id))?|bank\s*(?:reference|ref\.?)\s*(?:no\.?|number|id)?)\s*[:#-]?\s*([A-Z0-9]{6,40})(?![A-Z0-9])/gi;
+ for(const m of normalized.matchAll(alnum)){const v=m[1].toUpperCase();if(/\d/.test(v)&&/[A-Z]/.test(v))bank.add(v)}
+ return bank.size===1?[...bank][0]:'';
+};
+W.so99ReferenceFromText=candidates;
+let loader=null;
+function loadOCR(){
+ if(W.Tesseract?.createWorker)return Promise.resolve(W.Tesseract);
+ if(!loader)loader=new Promise((resolve,reject)=>{
+  const tag=D.createElement('script');tag.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';tag.crossOrigin='anonymous';tag.referrerPolicy='no-referrer';
+  const timer=setTimeout(()=>{tag.remove();reject(Error('OCR could not load'));},16000);
+  tag.onload=()=>{clearTimeout(timer);W.Tesseract?.createWorker?resolve(W.Tesseract):reject(Error('OCR unavailable'))};
+  tag.onerror=()=>{clearTimeout(timer);tag.remove();reject(Error('OCR unavailable'))};
+  D.head.append(tag);
+ }).catch(e=>{loader=null;throw e});
+ return loader;
+}
+async function recognize(blob){
+ let worker,expired=false,timer;
+ const task=(async()=>{
+  const T=await loadOCR();if(expired)throw Error('OCR timed out');
+  worker=await T.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',langPath:'https://tessdata.projectnaptha.com/4.0.0'});
+  if(expired){await worker.terminate();worker=null;throw Error('OCR timed out')}
+  const result=await worker.recognize(blob);
+  return candidates(result?.data?.text);
+ })();
+ try{return await Promise.race([task,new Promise((_,reject)=>{timer=setTimeout(()=>{expired=true;reject(Error('OCR timed out'))},60000)})])}
+ finally{clearTimeout(timer);expired=true;if(worker){try{await worker.terminate()}catch(_){}}}
+}
+async function imageCopy(file,max,allowed){
+ if(!file||file.size<12||file.size>max)throw Error('Choose an image within '+Math.floor(max/1048576)+' MB.');
+ let raw;
+ try{raw=await file.arrayBuffer()}catch(_){raw=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=r.onabort=()=>reject(Error('Save the screenshot in Photos/Downloads and choose it again in Chrome.'));r.readAsArrayBuffer(file)})}
+ const bytes=new Uint8Array(raw);if(bytes.length!==file.size||bytes.length>max)throw Error('Incomplete image. Choose it again.');
+ const head=a=>a.every((v,i)=>bytes[i]===v);
+ const mime=head([137,80,78,71,13,10,26,10])?'image/png':head([255,216,255])?'image/jpeg':head([82,73,70,70])&&String.fromCharCode(...bytes.slice(8,12))==='WEBP'?'image/webp':'';
+ if(!allowed.includes(mime))throw Error('Unsupported image. Choose '+allowed.map(x=>x.split('/')[1]).join(' / ')+' screenshot.');
+ const chunks=[];for(let i=0;i<bytes.length;i+=32768)chunks.push(String.fromCharCode(...bytes.subarray(i,i+32768)));
+ return {blob:new Blob([bytes],{type:mime}),dataUrl:'data:'+mime+';base64,'+btoa(chunks.join(''))};
+}
+W.so99BindEvidence=(file,utr,msg,options={})=>{
+ const max=options.max||MAX_REFUND,allowed=options.allowed||['image/jpeg','image/png'];
+ const state={image:null,busy:false,reference:'',generation:0};
+ const set=(t,bad=false)=>{msg.textContent=t;msg.hidden=!t;msg.style.color=bad?'#b42318':'';msg.setAttribute('role','status')};
+ const reset=()=>{state.generation++;state.image=null;state.busy=false;state.reference='';file.value='';utr.readOnly=false;utr.value='';set('No screenshot selected. You may manually enter your bank reference.')};
+ file.accept=allowed.join(',');
+ file.addEventListener('change',async()=>{
+  const f=file.files?.[0],g=++state.generation;state.image=null;state.reference='';utr.value='';
+  if(!f){reset();return}
+  state.busy=true;utr.readOnly=true;set('Reading the screenshot and looking for its bank reference. Please wait…');
+  try{
+   const img=await imageCopy(f,max,allowed);if(g!==state.generation)return;
+   const ref=await recognize(img.blob);if(g!==state.generation)return;
+   if(!ref)throw Error('No single labelled bank reference could be read. Select a clearer screenshot or remove it and enter the reference manually.');
+   state.image=img.dataUrl;state.reference=ref;utr.value=ref;set('Reference detected: '+ref+'. Compare it with the bank reference shown in your actual transaction.');
+  }catch(e){if(g===state.generation)set(e.message||'Screenshot reading failed.',true)}
+  finally{if(g===state.generation)state.busy=false}
+ });
+ return {reset,read(){
+  if(state.busy)throw Error('Wait for the screenshot check to finish.');
+  if(file.files?.length&&(!state.image||!state.reference))throw Error('Choose a clearer screenshot, or remove it to enter the bank reference manually.');
+  const reference=state.image?state.reference:utr.value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{6,40}$/.test(reference))throw Error('Enter a valid bank UTR / RRN.');
+  return {reference,image:state.image};
+ }};
+};
+})();
+</script>
+
 <script id="manual-payment-ui">
 (()=>{const db=()=>{window.soumikSupabaseReady?.();return window.soumikSupabase};
 async function call(action,id,extra={}){const {data,error}=await db().functions.invoke('payment-request',{body:{action,tracking_id:id,checkout_token:window.so75CheckoutTokens?.get(id),...extra}});if(error||data?.error){let message=data?.error||error?.message||'Request failed';try{const detail=await error?.context?.clone().json();message=detail?.error||message}catch(_){}throw Error(message)}return data;}
 const el=(tag,text)=>{const x=document.createElement(tag);if(text)x.textContent=text;return x};
 window.soManualOpen=async id=>{try{const d=await call('open',id);const root=document.getElementById('app');const panel=el('main');panel.className='soumik-checkout manual-pay-card';panel.append(el('h2','UPI / Bank Transfer'),el('p','Tracking ID: '+id),el('p','Status: '+d.status));if(d.status!=='OPEN'){const back=el('button','Home');back.onclick=()=>go('home');panel.append(back);root.replaceChildren(panel);return;}
-const amount=(d.amount_paise/100).toFixed(2);panel.append(el('h3','Total payable · ₹'+amount));const bank=el('section');bank.className='manual-bank';if(!d.bank?.upi)throw Error('Bank settings unavailable');const b=d.bank;bank.append(el('h3','Bank details'),el('p',b.holder+' | '+b.name),el('p','Account: '+b.account+' | IFSC: '+b.ifsc),el('p','UPI: '+b.upi)); const uri='upi://pay?pa='+encodeURIComponent(b.upi)+'&pn='+encodeURIComponent(b.holder)+'&am='+amount+'&cu=INR';const q=window.soumikReceiptQR(uri),n=q.getModuleCount(),c=el('canvas');c.width=c.height=(n+8)*6;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='#000';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))ctx.fillRect((x+4)*6,(y+4)*6,6,6);c.className='manual-qr';panel.append(c);const link=el('a','Open UPI app');link.href=uri;link.className='btn green';panel.append(link,bank,el('p','After paying, upload a screenshot or enter your UTR. টাকা পাঠানোর পর স্ক্রিনশট অথবা UTR নম্বর দিন।'));const utr=el('input');utr.placeholder='Transaction ID / UTR';const proof=el('input');proof.type='file';proof.accept='image/png,image/jpeg,image/webp';const submit=el('button','Submit payment proof');submit.className='btn';const msg=el('p');panel.append(el('label','Transaction reference / UTR'),utr,el('label','Payment screenshot (optional if UTR supplied)'),proof,submit,msg);submit.onclick=async()=>{submit.disabled=true;try{let image=null;const f=proof.files[0];if(f){if(f.size>5242880)throw Error('Maximum 5 MB');image=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)})}if(!utr.value.trim()&&!image)throw Error('Screenshot or UTR required');const saved=await call('submit',id,{utr:utr.value,proof:image});panel.replaceChildren(el('h2','✓ Payment Details Submitted Successfully'),el('p','Tracking ID: '+id),el('p','Amount: ₹'+amount),el('p','Bank verification pending. Do not pay again.'));const dl=el('button','Download acknowledgement PDF');dl.className='btn';dl.onclick=()=>window.soManualAck(id,saved.amount_paise,utr.value);const home=el('button','Return Home');home.className='btn outline';home.onclick=()=>go('home');panel.append(dl,home);try{await window.soManualAck(id,saved.amount_paise,utr.value)}catch(e){panel.append(el('p','PDF unavailable: '+e.message))}}catch(e){msg.textContent=e.message;submit.disabled=false}};root.replaceChildren(panel);window.scrollTo(0,0)}catch(e){alert(e.message)}};
+const amount=(d.amount_paise/100).toFixed(2);panel.append(el('h3','Total payable · ₹'+amount));const bank=el('section');bank.className='manual-bank';if(!d.bank?.upi)throw Error('Bank settings unavailable');const b=d.bank;bank.append(el('h3','Bank details'),el('p',b.holder+' | '+b.name),el('p','Account: '+b.account+' | IFSC: '+b.ifsc),el('p','UPI: '+b.upi)); const uri='upi://pay?pa='+encodeURIComponent(b.upi)+'&pn='+encodeURIComponent(b.holder)+'&am='+amount+'&cu=INR';const q=window.soumikReceiptQR(uri),n=q.getModuleCount(),c=el('canvas');c.width=c.height=(n+8)*6;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='#000';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))ctx.fillRect((x+4)*6,(y+4)*6,6,6);c.className='manual-qr';panel.append(c);const link=el('a','Open UPI app');link.href=uri;link.className='btn green';panel.append(link,bank,el('p','After paying, upload a screenshot or enter your UTR. টাকা পাঠানোর পর স্ক্রিনশট অথবা UTR নম্বর দিন।'));const utr=el('input');utr.placeholder='Transaction ID / UTR';const proof=el('input');proof.type='file';proof.accept='image/png,image/jpeg,image/webp';const submit=el('button','Submit payment proof');submit.className='btn';const msg=el('p'),ocrMsg=el('p'),removeProof=el('button','Remove screenshot / enter UTR manually');removeProof.type='button';removeProof.className='btn outline';utr.maxLength=40;utr.autocomplete='off';const evidence=window.so99BindEvidence(proof,utr,ocrMsg,{max:5242880,allowed:['image/png','image/jpeg','image/webp']});removeProof.onclick=()=>evidence.reset();panel.append(el('label','Bank UTR / UPI Reference'),utr,el('label','Payment screenshot (optional if UTR supplied)'),proof,removeProof,ocrMsg,submit,msg);submit.onclick=async()=>{submit.disabled=true;try{const {reference,image}=evidence.read();const saved=await call('submit',id,{utr:reference,proof:image});panel.replaceChildren(el('h2','✓ Payment Details Submitted Successfully'),el('p','Tracking ID: '+id),el('p','Amount: ₹'+amount),el('p','Bank verification pending. Do not pay again.'));const dl=el('button','Download acknowledgement PDF');dl.className='btn';dl.onclick=()=>window.soManualAck(id,saved.amount_paise,reference);const home=el('button','Return Home');home.className='btn outline';home.onclick=()=>go('home');panel.append(dl,home);try{await window.soManualAck(id,saved.amount_paise,reference)}catch(e){panel.append(el('p','PDF unavailable: '+e.message))}}catch(e){msg.textContent=e.message;submit.disabled=false}};root.replaceChildren(panel);window.scrollTo(0,0)}catch(e){alert(e.message)}};
 window.soManualOwner=async()=>{try{const d=await call('list','');const dialog=el('dialog');dialog.style.cssText='width:min(95vw,800px);max-height:85vh;overflow:auto';const close=el('button','Close');close.onclick=()=>{dialog.close();dialog.remove()};dialog.append(el('h2','UPI payment requests'),close);for(const r of d.requests){const row=el('section');row.style.cssText='padding:12px;border-bottom:1px solid #ccc';row.append(el('p',r.tracking_id+' | ₹'+(r.amount_paise/100).toFixed(2)+' | '+r.status+(r.refund_status?' | Refund: '+r.refund_status.replace(/_/g,' '):'')+' | UTR: '+(r.utr||'—')));for(const a of [...(r.proof_path&&r.status!=='RETRY_ENABLED'?['proof']:[]),...(r.status==='PENDING'?['confirm','reject']:r.status==='CONFIRMED'?['refundPanel']:['OPEN','REJECTED','REFUNDED'].includes(r.status)?['retry']:[])]){const b=el('button',({confirm:'Confirm Payment',reject:'Reject Payment',refundPanel:r.refund_status?'View Refund':'Refund Management',retry:'Enable Retry',proof:'View Screenshot'})[a]);b.className='btn mini '+(a==='confirm'?'green':a==='reject'?'red':'outline');b.onclick=async()=>{try{if(a==='proof'){const v=await call(a,r.tracking_id);window.open(v.url,'_blank','noopener');return}if(a==='refundPanel'){if(typeof window.so96OpenOwnerRefund!=='function')throw Error('Refund Management unavailable. Reload the updated website.');dialog.close();dialog.remove();await window.so96OpenOwnerRefund(r.tracking_id);return}if(!await window.soManualDecision(a,r))return;await call(a,r.tracking_id);dialog.close();dialog.remove();await window.soumikLoadData?.();go('admin');window.soManualOwner()}catch(e){alert(e.message)}};row.append(b)}dialog.append(row)}document.body.append(dialog);dialog.showModal()}catch(e){alert(e.message)}};
+window.so99PaymentProofHistory=async()=>{
+ if(typeof admin==='undefined'||!admin)return;
+ document.getElementById('so99-proof-history')?.remove();
+ const d=el('dialog');d.id='so99-proof-history';d.className='so96-refund-dialog';
+ const head=el('header');head.className='so96-refund-header';head.append(el('h2','Payment Proof History'));const close=el('button','×');close.type='button';close.setAttribute('aria-label','Close');close.onclick=()=>d.close();head.append(close);d.append(head);
+ const main=el('div');main.className='so96-refund-body';const search=el('input');search.placeholder='Search exact Tracking ID';search.maxLength=100;const find=el('button','Search'),prev=el('button','Previous'),next=el('button','Next'),nav=el('div');nav.className='so96-refund-actions';nav.append(find,prev,next);
+ const results=el('section');results.className='so96-refund-card';main.append(el('p','Submitted UTR and screenshot history. Confirm deposits against your bank, not the image alone.'),search,nav,results);d.append(main);document.body.append(d);
+ d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
+ let page=0,seq=0;
+ async function render(){const n=++seq;results.replaceChildren(el('p','Loading history…'));prev.disabled=next.disabled=find.disabled=true;
+  try{const data=await call('proof_history',search.value.trim(),{page});if(n!==seq||!d.open)return;results.replaceChildren(el('h3','Page '+(page+1)));
+   for(const r of data.history||[]){const card=el('section');card.className='so96-refund-card';card.append(el('h3',r.tracking_id),el('p','UTR / RRN: '+(r.utr||'Not recorded (legacy screenshot)')),el('p','Amount: ₹'+(Number(r.amount_paise||0)/100).toFixed(2)+' · '+r.status+(r.source_deleted?' · Archived attempt':'')),el('p','Attempt date: '+window.so80Date(r.source_created_at)),el('p','Updated: '+window.so80Date(r.source_updated_at)),el('p','Confirmed: '+window.so80Date(r.confirmed_at)));
+    if(r.has_proof){const view=el('button','View saved screenshot');view.className='btn outline';view.onclick=async()=>{view.disabled=true;try{const result=await call('history_proof','',{history_id:r.id});const u=new URL(result.url);if(u.protocol!=='https:'||u.hostname!=='utowfubjmyfixmucoujr.supabase.co')throw Error('Invalid proof URL');const pic=el('img');pic.src=u.href;pic.alt='Private payment evidence';pic.referrerPolicy='no-referrer';pic.style.cssText='display:block;max-width:100%;max-height:440px;object-fit:contain;margin:12px auto';card.querySelector('img')?.remove();card.append(pic)}catch(e){card.append(el('p',e.message))}finally{view.disabled=false}};card.append(view)}
+    results.append(card);
+   }
+   if(!data.history?.length)results.append(el('p','No saved payment proofs found.'));
+   prev.disabled=page===0;next.disabled=!data.has_more;
+  }catch(e){results.replaceChildren(el('p',e.message));prev.disabled=page===0}
+  finally{if(n===seq)find.disabled=false}
+ }
+ find.onclick=()=>{page=0;render()};prev.onclick=()=>{if(page>0){page--;render()}};next.onclick=()=>{page++;render()};await render();
+};
 function mountManualOwner(){
+ if(typeof admin!=='undefined'&&admin){const sidebar=document.querySelector('.so28-sidebar');if(sidebar&&!sidebar.querySelector('[data-so99-history]')){const b=el('button','Payment Proof History');b.dataset.so99History='1';b.type='button';b.onclick=window.so99PaymentProofHistory;const target=Array.from(sidebar.querySelectorAll('button')).find(x=>x.getAttribute('onclick')==='so28ShowPayments()');if(target)target.after(b);else sidebar.append(b)}}
  const queue=document.getElementById('soumikPaymentQueue');
  if(!queue||typeof admin==='undefined'||!admin||queue.querySelector('#manual-owner-section'))return;
  const section=el('section');section.id='manual-owner-section';section.className='so61-cash-queue';
  const heading=el('h3','📱 UPI / Bank Transfer Requests');
  const note=el('p','Review payment proof, confirm bank credit, reject or enable retry. For refunds, use Refund Management after cancelling the application.');note.className='muted';
  const b=el('button','View UPI Payment Requests');b.id='manual-owner-button';b.type='button';b.className='btn';b.onclick=window.soManualOwner;
- section.append(heading,note,b);const wrap=el('div');wrap.className='tablewrap';const table=el('table');const head=el('thead'),hr=el('tr');for(const v of ['Tracking ID','Applicant','Service','Amount','UTR','Date & Time (IST)','Actions'])hr.append(el('th',v));head.append(hr);const list=el('tbody');table.append(head,list);wrap.append(table);section.append(wrap);call('list','').then(d=>{for(const r of d.requests.filter(x=>x.status==='PENDING')){const row=el('tr');for(const value of [r.tracking_id,r.applicant_name||'Applicant',SERVICES[r.service_type]?.name||r.service_type,'₹'+(r.amount_paise/100).toFixed(2),r.utr||'Screenshot only',window.so80Date(r.updated_at)])row.append(el('td',value));const actions=el('td');row.append(actions);for(const action of ['confirm','reject',...(r.proof_path?['proof']:[])]){const button=el('button',action==='confirm'?'Confirm Payment':action==='reject'?'Reject Payment':'View Screenshot');button.className='btn mini '+(action==='confirm'?'green':action==='reject'?'red':'outline');button.onclick=async()=>{try{if(action==='proof'){const v=await call(action,r.tracking_id);window.open(v.url,'_blank','noopener');return}if(!await window.soManualDecision(action,r))return;button.disabled=true;await call(action,r.tracking_id);await window.soumikLoadData();go('admin')}catch(e){button.disabled=false;alert(e.message)}};actions.append(button)}list.append(row)}}).catch(e=>list.textContent=e.message);section.style.cssText='padding:12px 0;margin-bottom:16px';queue.prepend(section);
+ const historyButton=el('button','Payment Proof History');historyButton.className='btn outline';historyButton.type='button';historyButton.onclick=window.so99PaymentProofHistory;section.append(heading,note,b,historyButton);const wrap=el('div');wrap.className='tablewrap';const table=el('table');const head=el('thead'),hr=el('tr');for(const v of ['Tracking ID','Applicant','Service','Amount','UTR','Date & Time (IST)','Actions'])hr.append(el('th',v));head.append(hr);const list=el('tbody');table.append(head,list);wrap.append(table);section.append(wrap);call('list','').then(d=>{for(const r of d.requests.filter(x=>x.status==='PENDING')){const row=el('tr');for(const value of [r.tracking_id,r.applicant_name||'Applicant',SERVICES[r.service_type]?.name||r.service_type,'₹'+(r.amount_paise/100).toFixed(2),r.utr||'Screenshot only',window.so80Date(r.updated_at)])row.append(el('td',value));const actions=el('td');row.append(actions);for(const action of ['confirm','reject',...(r.proof_path?['proof']:[])]){const button=el('button',action==='confirm'?'Confirm Payment':action==='reject'?'Reject Payment':'View Screenshot');button.className='btn mini '+(action==='confirm'?'green':action==='reject'?'red':'outline');button.onclick=async()=>{try{if(action==='proof'){const v=await call(action,r.tracking_id);window.open(v.url,'_blank','noopener');return}if(!await window.soManualDecision(action,r))return;button.disabled=true;await call(action,r.tracking_id);await window.soumikLoadData();go('admin')}catch(e){button.disabled=false;alert(e.message)}};actions.append(button)}list.append(row)}}).catch(e=>list.textContent=e.message);section.style.cssText='padding:12px 0;margin-bottom:16px';queue.prepend(section);
 }
 new MutationObserver(mountManualOwner).observe(document.body,{childList:true,subtree:true});mountManualOwner();
 })();</script><script id="so81-bank-settings">
@@ -11182,11 +11288,11 @@ new MutationObserver(mount).observe(document.body,{childList:true,subtree:true})
 (function(){'use strict';
 window.so95IdentityValid=(id,value)=>{
  const v=String(value||'').trim().toUpperCase();
- if(/pan/i.test(id))return /^[A-Z]{3}P[A-Z]\d{4}[A-Z]$/.test(v)&&v.slice(5,9)!=='0000';
+ if(/pan/i.test(id))return /^[A-Z]{5}\d{4}[A-Z]$/.test(v);
  if(/voter|epic/i.test(id))return /^[A-Z]{3}\d{7}$/.test(v);
  return false;
 };
-window.so95IdentityMessage=id=>/pan/i.test(id)?'Enter the 10-character individual PAN: the fourth character is P.':'Enter the 10-character EPIC number: 3 letters and 7 digits. Older EPIC formats may require support.';
+window.so95IdentityMessage=id=>/pan/i.test(id)?'Enter five letters, four digits, then one letter (e.g. ABCDE1234F).':'Enter the 10-character EPIC number: 3 letters and 7 digits. Older EPIC formats may require support.';
 window.so95Progress=message=>{const node=document.querySelector('.soumik-submit-progress-card strong');if(node)node.textContent=message;};
 window.so95SubmitIssue=(id,kind,code='')=>{
  const root=document.getElementById('app');if(!root)return;root.querySelector('.so95-submit-issue')?.remove();
@@ -11338,7 +11444,7 @@ function ownerQR(r){
   const uri=buildUPI(r),canvas=doc.createElement('canvas');canvas.setAttribute('aria-label','UPI refund QR for '+money(r.amount_paise));drawQR(canvas,uri);qr.append(canvas,meta([['Recipient UPI ID',vpa(r.recipient_upi_id)],['Recipient name (customer supplied)',r.recipient_name]]));
   const controls=actions();controls.append(button('Copy UPI ID',async()=>{try{await navigator.clipboard.writeText(vpa(r.recipient_upi_id));W.soumikNotify?.('UPI ID copied.','success')}catch(_){W.soumikNotify?.('Unable to copy; select the UPI ID manually.','warning')}}));
   // Scan or copy only. Do not launch a payment app automatically.
-  qr.append(controls,txt('div','Check the bank-verified payee name and exact amount in your UPI app. If you already sent the refund, do not pay again.','so96-refund-alert'));
+  qr.append(controls,txt('div','QR contains the exact refund amount. Confirm the bank-verified payee and amount in your UPI app; some apps let you edit the amount. Never pay again if already sent.','so96-refund-alert'));
  }catch(e){qr.append(txt('p',e.message))}
  return qr;
 }
@@ -11374,7 +11480,20 @@ W.so96OpenOwnerRefund=async function(id,intent={}){
    const r=current;if(refundRef(r)!==id||!amountValid(r.amount_paise))throw Error('Invalid refund confirmation.');
    body.append(refundOverview(r));
    const msg=txt('p','','so96-refund-alert');msg.hidden=true;
-   if(r.status==='REFUNDED'){body.append(txt('div','Refund recorded. Payment accounting remains preserved. This is a record of the Owner’s manual confirmation.','so96-refund-alert success'));return;}
+   if(r.status==='REFUNDED'){
+    const done=card('Refund completed');done.append(txt('p','Owner recorded the completed transfer. Do not send the money again.'),meta([['Customer email',r.customer_notification||'Not confirmed'],['Payment screenshot',r.refund_proof_path?'Saved securely':'Not provided']]));
+    const text='SOUMIK ONLINE — Refund Completed\nTracking ID: '+id+'\nAmount: '+money(r.amount_paise)+'\nBank reference: '+r.refund_utr+'\nDate/time: '+formatDate(r.paid_at)+'\nPlease check your bank account.\n\nSOUMIK ONLINE — রিফান্ড সম্পন্ন\nট্র্যাকিং আইডি: '+id+'\nফেরত টাকার পরিমাণ: '+money(r.amount_paise)+'\nব্যাংক রেফারেন্স: '+r.refund_utr+'\nতারিখ ও সময়: '+formatDate(r.paid_at)+'\nঅনুগ্রহ করে নিজের ব্যাংক অ্যাকাউন্টে টাকা পাওয়া মিলিয়ে নিন।';
+    const controls=actions();
+    controls.append(button('Copy bilingual message',async()=>{try{await navigator.clipboard.writeText(text);notify(msg,'Refund message copied.','success')}catch(_){notify(msg,'Select and copy the message below.')}}));
+    if(/^91[6-9][0-9]{9}$/.test(r.customer_phone||''))controls.append(button('Send via WhatsApp',()=>W.open('https://wa.me/'+r.customer_phone+'?text='+encodeURIComponent(text),'_blank','noopener,noreferrer'),'primary'));
+    const preview=noteField('Bengali + English message','');preview.i.value=text;preview.i.readOnly=true;preview.i.rows=9;
+    if(r.refund_proof_path){
+     const proofBtn=button('View / download payment screenshot',()=>run(proofBtn,msg,()=>api('owner_refund_proof',{tracking_id:id},true),data=>{
+      try{const u=new URL(data.signed_url);if(u.protocol!=='https:'||u.hostname!=='utowfubjmyfixmucoujr.supabase.co')throw Error();const pic=doc.createElement('img');pic.src=u.href;pic.alt='Verified Owner refund screenshot';pic.referrerPolicy='no-referrer';pic.style.cssText='max-width:100%;max-height:440px;display:block;margin:12px auto;object-fit:contain';done.querySelector('img')?.remove();done.append(pic);const link=doc.createElement('a');link.href=u.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open screenshot to save';done.querySelector('[data-so99-proof-link]')?.remove();link.dataset.so99ProofLink='1';const download=button('Download screenshot',async()=>{download.disabled=true;try{const response=await fetch(u.href,{credentials:'omit',referrerPolicy:'no-referrer'});if(!response.ok)throw Error();const blob=await response.blob();if(!/^image\/(jpeg|png)$/.test(blob.type)||blob.size>3145728)throw Error();const tmp=URL.createObjectURL(blob);const a=doc.createElement('a');a.href=tmp;a.download='SOUMIK_REFUND_'+id+(blob.type==='image/png'?'.png':'.jpg');doc.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(tmp),30000)}catch(_){notify(msg,'Download unavailable. Reopen the screenshot or use Open screenshot to save.','error')}finally{download.disabled=false}});done.querySelector('[data-so99-download]')?.remove();download.dataset.so99Download='1';done.append(link,download)}catch(_){notify(msg,'Screenshot unavailable.','error')}
+     }));controls.append(proofBtn);
+    }
+    done.append(controls,preview.box,txt('p','WhatsApp opens a draft only. Save and attach the refund screenshot manually, then tap Send. Check the recipient before sending.'));body.append(done,msg);return;
+   }
    const info=card('Refund details');
    if(r.status==='DETAILS_REQUESTED'){info.append(txt('p','Waiting for the customer to verify their email and submit UPI details.'));const controls=actions();const resend=button('Resend Details Request',()=>run(resend,msg,()=>api('owner_resend',{tracking_id:id},true),()=>notify(msg,'Request queued for notification.','success')));controls.append(resend);info.append(controls);}
    else{info.append(meta([['Recipient name',r.recipient_name],['UPI ID',r.recipient_upi_id],['Details received',formatDate(r.details_submitted_at)]]));if(r.details_method==='QR'){const view=actions();let original=button('View Original QR',()=>run(original,msg,()=>api('owner_original_qr',{tracking_id:id},true),data=>{try{const u=new URL(data.signed_url);if(u.protocol!=='https:'||u.hostname!==new URL('https://utowfubjmyfixmucoujr.supabase.co').hostname)throw Error();const pic=doc.createElement('img');pic.src=u.href;pic.alt='Original customer QR';pic.style.cssText='max-width:260px;max-height:300px;object-fit:contain;display:block;margin:10px auto';info.querySelector('img')?.remove();info.append(pic);}catch(_){notify(msg,'Original QR unavailable.','error')}}));view.append(original);info.append(view);}}
@@ -11388,8 +11507,8 @@ W.so96OpenOwnerRefund=async function(id,intent={}){
    }
    if(r.status==='PROCESSING'){
     body.append(ownerQR(r));const finish=card('Record successful refund'),utr=inputField('Refund transaction reference / UTR','text','Enter verified UTR'),paid=inputField('Actual payment date and time (IST)','datetime-local'),checked=checkField('I have verified the actual transfer was completed to this recipient for the exact refund amount.');
-    utr.i.maxLength=80;paid.i.value=dateInput(new Date());paid.i.max=dateInput(new Date());const controls=actions();
-    const complete=button('Confirm Refund Completed',()=>{const reference=utr.i.value.trim().toUpperCase(),when=dateISO(paid.i.value);if(!checked.i.checked||!when||!/^[-A-Z0-9]{6,80}$/.test(reference)||Date.parse(when)>Date.now()+60000){notify(msg,'Enter the real payment reference and time, then confirm the completed transfer.','error');return}run(complete,msg,()=>api('owner_complete',{tracking_id:id,utr:reference,paid_at:when},true),()=>render())},'primary');controls.append(complete);finish.append(utr.box,paid.box,checked.box,controls);body.append(finish);
+    utr.i.maxLength=40;paid.i.value=dateInput(new Date());paid.i.max=dateInput(new Date());const proof=inputField('Refund payment screenshot (optional)','file'),ocrMsg=txt('p','','so96-refund-alert');ocrMsg.hidden=true;const evidence=W.so99BindEvidence(proof.i,utr.i,ocrMsg,{max:3145728,allowed:['image/jpeg','image/png']});const remove=button('Remove screenshot / enter UTR manually',()=>evidence.reset());const controls=actions();
+    const complete=button('Confirm Refund Completed',()=>{let ev;try{ev=evidence.read()}catch(e){notify(msg,e.message,'error');return}const when=dateISO(paid.i.value);if(!checked.i.checked||!when||Date.parse(when)>Date.now()+60000){notify(msg,'Enter the real payment reference and time, then confirm the completed transfer.','error');return}run(complete,msg,()=>api('owner_complete',{tracking_id:id,utr:ev.reference,paid_at:when,refund_proof:ev.image,verified:true},true),()=>render())},'primary');controls.append(complete);finish.append(txt('p','Upload a cropped screenshot of only this completed transfer (JPG/PNG, up to 3 MB). It will be attached to the customer’s refund email. Do not include other transactions, PIN, OTP or unrelated account information.'),proof.box,remove,ocrMsg,utr.box,paid.box,checked.box,controls);body.append(finish);
    }
    body.append(msg);
   }catch(e){if(body.isConnected)body.replaceChildren(back,txt('div',e.message,'so96-refund-alert error'))}
@@ -11462,7 +11581,7 @@ W.so96CustomerRefund=async function(id,initialToken='',initialMethod=''){
    const controls=actions(),submit=button('Submit Refund Details',()=>{const n=name.i.value.trim(),u=vpa(upi.i.value);if(decoding||!n||!validVpa(u)||(selected==='QR'&&!chosen)){notify(msg,'Enter your account holder name and UPI ID. If you selected QR, choose your QR image too.','error');return}if(selected==='QR'&&decodedUPI&&u!==decodedUPI){notify(msg,'Your UPI ID does not match the selected QR. Correct the ID or choose another image.','error');return}
     const method=selected,qr=method==='QR'?chosen:null;run(submit,msg,()=>api('customer_submit_details',{tracking_id:id,token,method,recipient_name:n,recipient_upi_id:u,qr_image:qr}),()=>{body.replaceChildren(card('Refund details submitted'),txt('div','The Owner has received your details. Your refund is not yet complete.','so96-refund-alert success'));token='';})
    },'primary');controls.append(submit);
-   form.append(txt('p','Use your own payment account. Enter your name and UPI ID, or upload your UPI QR image. Never enter a UPI PIN, bank password or OTP.'),options,name.box,upi.box,file.box,controls,msg,txt('small','Refund form version V98.1'));body.append(form);
+   form.append(txt('p','Use your own payment account. Enter your name and UPI ID, or upload your UPI QR image. Never enter a UPI PIN, bank password or OTP.'),options,name.box,upi.box,file.box,controls,msg,txt('small','Refund form version V99.0'));body.append(form);
   }catch(e){token='';sendLink();body.prepend(txt('div',e.message+' Request a fresh verification link if needed.','so96-refund-alert error'))}
  };
  await show();
@@ -11486,7 +11605,7 @@ if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once
 </script>
 
 <style id="so94-ui">.so94-mark{display:inline-grid;place-items:center;position:absolute;right:10px;top:50%;transform:translateY(-50%);width:20px;height:20px;border-radius:50%;font-size:14px;font-weight:900;pointer-events:none}.so94-mark[data-valid="yes"]{color:#087b49;background:#dcfce7}.so94-mark[data-valid="no"]{color:#b42318;background:#fee4e2}.so94-input-wrap{position:relative;display:block;width:100%;min-width:0}.so94-input-wrap input{padding-right:38px!important}.so63-aadhaar-feedback[data-state="available"]{display:none!important}.soumik-notice{border-radius:16px!important;box-shadow:0 12px 36px #071b5733!important}.manual-decision{border-top:5px solid #1465f6!important}</style>
-<script id="so94-validation">(()=>{'use strict';const ids=new Set(['fullName','fatherName','motherName','mobile','oldMobile','newMobile','contactNumber','phone','email','newEmail','emailId','email_id','panNumber','existingPan','oldPan','voterNumber','epicNumber','pin','pinCode','aadhaarNumber']);function valid(e){const v=e.value.trim(),id=e.id;if(!v)return null;if(id==='aadhaarNumber'){const st=e.closest('label')?.querySelector('.so63-aadhaar-feedback')?.dataset.state;return st==='available'?true:st==='invalid'||st==='blocked'?false:null}if(/mobile|phone|contactNumber/i.test(id))return /^[6-9]\d{9}$/.test(v);if(/email/i.test(id))return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);if(/pan|voter|epic/i.test(id))return window.so95IdentityValid(id,v);if(/^pin/i.test(id))return /^[1-9]\d{5}$/.test(v);return v.length>=2&&/\p{L}/u.test(v)&&!/[0-9]/.test(v)}function paint(e){let m=e.parentElement.querySelector('.so94-mark');if(!m)return;const v=valid(e);m.hidden=v===null;m.dataset.valid=v?'yes':'no';m.textContent=v===null?'':v?'✓':'×';m.title=v?'Format valid only — not government verification':'Check format';m.setAttribute('aria-label',m.title);if(/pan|voter|epic/i.test(e.id)){const hint=e.parentElement.parentElement.querySelector('.so95-id-hint');if(hint){hint.textContent=v===null?'Enter the number printed on your card.':v?'Format valid — government verification not performed.':window.so95IdentityMessage(e.id);hint.dataset.valid=v===null?'':v?'yes':'no';}if(v===false)e.setAttribute('aria-invalid','true');else e.removeAttribute('aria-invalid');}}function scan(){for(const e of document.querySelectorAll('#app .formgrid input')){if(!ids.has(e.id)||e.dataset.so94Bound)continue;e.dataset.so94Bound='1';if(e.id==='aadhaarNumber'){const label=e.parentElement;const m=document.createElement('span');m.className='so94-mark';m.style.top='auto';m.style.bottom='18px';m.style.transform='none';label.style.position='relative';label.append(m);e.style.paddingRight='38px';const info=label.querySelector('.so63-aadhaar-feedback');if(info)new MutationObserver(()=>paint(e)).observe(info,{attributes:true,childList:true,subtree:true});}else{const w=document.createElement('span');w.className='so94-input-wrap';e.before(w);w.append(e);const m=document.createElement('span');m.className='so94-mark';w.append(m);}if(/pan|voter|epic/i.test(e.id)){e.autocomplete='off';e.spellcheck=false;e.setAttribute('autocapitalize','characters');const hint=document.createElement('small');hint.className='so95-id-hint';hint.id='so95-hint-'+e.id;e.parentElement.after(hint);e.setAttribute('aria-describedby',hint.id);e.addEventListener('input',()=>{e.value=e.value.toUpperCase();e.setCustomValidity('')});}e.addEventListener('input',()=>paint(e));e.addEventListener('blur',()=>paint(e));paint(e)}}new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});scan();})();</script>
+<script id="so94-validation">(()=>{'use strict';const ids=new Set(['fullName','fatherName','motherName','mobile','oldMobile','newMobile','contactNumber','phone','email','newEmail','emailId','email_id','panNumber','existingPan','oldPan','voterNumber','epicNumber','pin','pinCode','aadhaarNumber']);function valid(e){const v=e.value.trim(),id=e.id;if(!v)return null;if(id==='aadhaarNumber'){const st=e.closest('label')?.querySelector('.so63-aadhaar-feedback')?.dataset.state;return st==='available'?true:st==='invalid'||st==='blocked'?false:null}if(/mobile|phone|contactNumber/i.test(id))return /^[6-9]\d{9}$/.test(v);if(/email/i.test(id))return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);if(/pan|voter|epic/i.test(id))return e.dataset.so99Checked===v?window.so95IdentityValid(id,v):null;if(/^pin/i.test(id))return /^[1-9]\d{5}$/.test(v);return v.length>=2&&/\p{L}/u.test(v)&&!/[0-9]/.test(v)}function paint(e){let m=e.parentElement.querySelector('.so94-mark');if(!m)return;const v=valid(e);m.hidden=v===null;m.dataset.valid=v?'yes':'no';m.textContent=v===null?'':v?'✓':'×';m.title=v?'Format valid only — not government verification':'Check format';m.setAttribute('aria-label',m.title);if(/pan|voter|epic/i.test(e.id)){const hint=e.parentElement.parentElement.querySelector('.so95-id-hint');if(hint){hint.textContent=v===null?'Enter your card number, then choose Check format.':v?'Format checked — not government identity verification.':window.so95IdentityMessage(e.id);hint.dataset.valid=v===null?'':v?'yes':'no';}if(v===false)e.setAttribute('aria-invalid','true');else e.removeAttribute('aria-invalid');}}function scan(){for(const e of document.querySelectorAll('#app .formgrid input')){if(!ids.has(e.id)||e.dataset.so94Bound)continue;e.dataset.so94Bound='1';if(e.id==='aadhaarNumber'){const label=e.parentElement;const m=document.createElement('span');m.className='so94-mark';m.style.top='auto';m.style.bottom='18px';m.style.transform='none';label.style.position='relative';label.append(m);e.style.paddingRight='38px';const info=label.querySelector('.so63-aadhaar-feedback');if(info)new MutationObserver(()=>paint(e)).observe(info,{attributes:true,childList:true,subtree:true});}else{const w=document.createElement('span');w.className='so94-input-wrap';e.before(w);w.append(e);const m=document.createElement('span');m.className='so94-mark';w.append(m);}if(/pan|voter|epic/i.test(e.id)){e.autocomplete='off';e.spellcheck=false;e.setAttribute('autocapitalize','characters');const hint=document.createElement('small');hint.className='so95-id-hint';hint.id='so95-hint-'+e.id;e.parentElement.after(hint);e.setAttribute('aria-describedby',hint.id);e.inputMode='text';e.maxLength=10;e.autocorrect='off';e.pattern=/pan/i.test(e.id)?'[A-Z]{5}[0-9]{4}[A-Z]':'[A-Z]{3}[0-9]{7}';const controls=document.createElement('div');controls.className='so99-id-controls';const check=document.createElement('button');check.type='button';check.className='btn outline';check.textContent='Check format';check.onclick=()=>{e.value=e.value.trim().toUpperCase();e.dataset.so99Checked=e.value;paint(e)};const official=document.createElement('a');official.href=/pan/i.test(e.id)?'https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/verify-your-pan/verify-pan-UM':'https://electoralsearch.eci.gov.in/';official.target='_blank';official.rel='noopener noreferrer';official.textContent='Official verification';controls.append(check,official);hint.after(controls);e.addEventListener('beforeinput',ev=>{if(ev.inputType!=='insertText'||typeof ev.data!=='string'||ev.data.length!==1||ev.isComposing)return;const start=e.selectionStart??e.value.length,end=e.selectionEnd??start;const proposed=(e.value.slice(0,start)+ev.data+e.value.slice(end)).toUpperCase();const validPrefix=/pan/i.test(e.id)?/^(?:[A-Z]{0,5}|[A-Z]{5}[0-9]{0,4}|[A-Z]{5}[0-9]{4}[A-Z]?)$/:/^(?:[A-Z]{0,3}|[A-Z]{3}[0-9]{0,7})$/;if(!validPrefix.test(proposed)){ev.preventDefault();hint.textContent=window.so95IdentityMessage(e.id)}});e.addEventListener('input',()=>{e.value=e.value.toUpperCase();delete e.dataset.so99Checked;e.setCustomValidity('')});}e.addEventListener('input',()=>paint(e));e.addEventListener('blur',()=>paint(e));paint(e)}}new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});scan();})();</script>
 </html>
 
 <script id="so98-website-review-management">
@@ -11557,3 +11676,12 @@ if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once
  else{new MutationObserver(mount).observe(D.body,{childList:true,subtree:true});mount()}
 })();
 </script>
+
+<style id="so99-final-style">
+html:has(dialog.so96-refund-dialog[open]),body:has(dialog.so96-refund-dialog[open]){overflow:hidden!important;overscroll-behavior:none!important}
+dialog.so96-refund-dialog[open]{overscroll-behavior:contain;touch-action:pan-y;overflow-y:auto!important}
+.so99-id-controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:5px 0 10px}
+.so99-id-controls button{font-size:12px;padding:7px 12px;min-height:32px}
+.so99-id-controls a{font-size:12px;color:#0a5db2;text-decoration:underline}
+#manual-owner-section>button+button{margin-left:8px}
+</style>
