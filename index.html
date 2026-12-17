@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-so-build="V99.0">
+<html lang="en" data-so-build="V100.9">
  <head>
   <!-- V99: refund proof archive, local OCR and PAN / EPIC format checks. -->
   <!-- V97: remove a sensitive refund token from the visible URL before other scripts run. -->
@@ -6404,7 +6404,7 @@ window.submitApplication=async function(){
  }catch(e){
   if(submittedDrafts.get(currentDraft)?.state==='saved'){window.so95SubmitIssue(a.id,'saved');}
   else if(e?.code==='SO63_DUPLICATE'){step=0;goStep();window.so63ShowDuplicate?.();window.so95SubmitIssue(a?.id||'','duplicate','SO63_DUPLICATE');}
-  else if(a&&e?.submitStage==='final'&&e.retrySafe===true&&['UPLOAD_SESSION_INVALID','DOCUMENT_UPLOAD_INCOMPLETE','DOCUMENT_REFERENCE_MISMATCH','DOCUMENT_MISSING_OR_INVALID','DOCUMENT_REFERENCE_INVALID','APPLICATION_VALIDATION_FAILED','SITE_MAINTENANCE'].includes(e.code)){
+  else if(a&&e?.submitStage==='final'&&e.retrySafe===true&&['UPLOAD_SESSION_INVALID','DOCUMENT_UPLOAD_INCOMPLETE','DOCUMENT_REFERENCE_MISMATCH','DOCUMENT_MISSING_OR_INVALID','DOCUMENT_REFERENCE_INVALID','APPLICATION_VALIDATION_FAILED','SITE_MAINTENANCE','POSTAL_LOOKUP_UNAVAILABLE'].includes(e.code)){
    // The server identified a specific rollback. A human can retry, but the
    // reference remains the same to prevent duplicate records/payments.
    submittedDrafts.set(currentDraft,{state:'retry',a,code:e.code});
@@ -8489,6 +8489,7 @@ new MutationObserver(mountManualOwner).observe(document.body,{childList:true,sub
 })();</script><script id="so81-bank-settings">
 
 </script><style>
+.so109-postal-retry{margin:5px 0 0;padding:5px 9px;font:inherit;font-size:12px;color:#0864ba;border:1px solid #c7d9ec;background:#f3f8ff;border-radius:7px;cursor:pointer}.so109-postal-retry[hidden]{display:none!important}
 .so95-id-hint[hidden],.so100-address-hint[hidden]{display:none!important}
 .so100-address-hint{display:block;font-size:12px;margin-top:5px}
 .so100-address-hint[data-kind="error"]{color:#b42318}.so100-address-hint[data-kind="warn"]{color:#805500}.so100-address-hint[data-kind="ok"]{color:#08744d}
@@ -8526,15 +8527,30 @@ async function postal(pin){
    }
   }
  }catch{}
- // If the Edge route is unavailable, try the existing direct browser lookup.
- const c=new AbortController(),timeout=setTimeout(()=>c.abort(),4500);
- try{const r=await fetch('https://api.postalpincode.in/pincode/'+pin,{signal:c.signal});if(!r.ok)throw Error('Postal lookup unavailable');const result=parsePostal(await r.json(),pin);cache.set(pin,result);return result}finally{clearTimeout(timeout)}
+ // Direct independent sources are a fallback when the Edge route cannot respond.
+ const sources=[['https://api.postalpincode.in/pincode/'+pin,false],...['https://AkshaySanmukhani.github.io/india-pincode-api/pincodes/', 'https://aniket-thapa.github.io/india-pincode-api/pincodes/'].map(base=>[base+pin+'.json',true])];
+ const tasks=sources.map(async ([url,isStatic])=>{
+  const r=await fetch(url,{signal:AbortSignal.timeout(5000),headers:{Accept:'application/json'}});
+  if(!r.ok)throw Error('Directory unavailable');
+  let j=await r.json();
+  if(isStatic){
+   if(typeof j?.state!=='string'||typeof j?.district!=='string'||!Array.isArray(j?.offices))throw Error('Invalid directory response');
+   j={Status:'Success',PostOffice:j.offices.map(o=>({Name:o?.officeName,State:o?.state||j.state,District:o?.district||j.district,Pincode:o?.pincode||pin}))};
+  }
+  return parsePostal(j,pin);
+ });
+ let result;
+ try{result=await Promise.any(tasks.map(async task=>{const rows=await task;if(rows.length)return rows;throw Error('No records')}))}
+ catch{const original=await tasks[0].catch(()=>null);if(original&&original.length===0)result=[];else throw Error('Postal directory unavailable')}
+ cache.set(pin,result);return result;
 }
 function matched(rows,office,state,district){return rows.some(r=>poNorm(r.Name)===poNorm(office)&&norm(r.State)===norm(state)&&norm(r.District)===norm(district))}
 window.so100AddressModel={norm,poNorm,matches,parsePostal,postal,matched};
 window.so100BindAddress=({pin,po,area,ps,st,dt,co})=>{
  if(pin.dataset.so100Bound)return;pin.dataset.so100Bound='1';
  const fields=[pin,po,area,ps,st,dt].filter(Boolean),hints=new Map();
+ const retry=document.createElement('button');retry.type='button';retry.textContent='Retry PIN lookup';retry.className='so109-postal-retry';retry.hidden=true;pin.after(retry);
+ retry.addEventListener('click',()=>{clearTimeout(timer);run()});
  const paint=(e,kind,msg)=>{if(!e)return;let h=hints.get(e);if(!h){h=document.createElement('small');h.className='so100-address-hint';h.setAttribute('aria-live','polite');e.after(h);hints.set(e,h)}h.dataset.kind=kind;h.textContent=msg;h.hidden=!msg;if(kind==='error')e.setAttribute('aria-invalid','true');else e.removeAttribute('aria-invalid')};
  const suggest=(e,values)=>{if(!e)return;let dl=document.getElementById('so100-list-'+e.id);if(!dl){dl=document.createElement('datalist');dl.id='so100-list-'+e.id;document.body.append(dl)}dl.replaceChildren(...[...new Set(values)].map(v=>{const o=document.createElement('option');o.value=v;return o}));e.setAttribute('list',dl.id)};
  // Supplement the site's static dropdown with exact names from this PIN's live response.
@@ -8554,19 +8570,16 @@ window.so100BindAddress=({pin,po,area,ps,st,dt,co})=>{
   if(!dt.value&&districts.length===1){const op=[...dt.options].find(o=>norm(o.value)===districts[0]);if(op){dt.value=op.value;dt.dispatchEvent(new Event('input',{bubbles:true}))}}
  }
  function validate(){
-  if(!india())return {ok:true,unknown:[]};
+  retry.hidden=true;if(!india())return {ok:true,unknown:[]};
   const p=pin.value.trim(),unknown=[];let ok=true;
   const fail=(e,m)=>{ok=false;paint(e,'error',m)};
   if(!/^[1-9]\d{5}$/.test(p)){fail(pin,'Enter a valid 6-digit PIN code.');return {ok:false,unknown}}
   if(loadedPin!==p||rows===null){
    if(!failed||loadedPin!==p){paint(pin,'warn','Checking PIN code…');return {ok:false,unknown}}
-   // Outage is not an invalid PIN. Only allow complete fields and explicit manual-review confirmation.
-   paint(pin,'warn','Postal service unavailable. PIN format is correct; address needs manual Owner verification.');
-   for(const [e,label] of [[po,'Post office'],[st,'State'],[dt,'District'],[area,'Village / Area']]){
-    if(!e)continue;if(!String(e.value||'').trim())fail(e,'Enter '+label+'.');else paint(e,'warn','Manual verification required.');
-   }
-   if(ps&&ps.value.trim())paint(ps,'warn','Manual verification required.');
-   return {ok,unknown:['PIN / Post office / State / District / Village'],manual:true};
+   // A directory outage is not a mismatched address. Never claim a successful check.
+   paint(pin,'warn','PIN lookup unavailable. Retry to verify your address.');retry.hidden=false;
+   for(const e of fields.filter(x=>x!==pin))paint(e,'','');
+   return {ok:false,unknown};
   }
   if(!rows.length){fail(pin,'PIN code not found. Check the number.');return {ok:false,unknown}}
   paint(pin,'ok','✓ PIN code found');
@@ -8578,13 +8591,15 @@ window.so100BindAddress=({pin,po,area,ps,st,dt,co})=>{
   const sameDistrict=sameState.filter(r=>norm(r.District)===norm(dt.value));
   if(!sameDistrict.length)fail(dt,'District does not match this PIN and state.');else paint(dt,'ok','✓ District matches PIN');
   if(ok&&!matched(rows,v,st.value,dt.value))fail(po,'This post office is not listed for the selected state and district.');
-  if(area){const a=area.value.trim();if(!a)fail(area,'Enter your village / area.');else if(matches(sameDistrict.map(x=>x.Name),a)){unknown.push('Village / Area');paint(area,'warn','Name matches a postal office; actual village boundaries still need independent review.')}else{unknown.push('Village / Area');paint(area,'warn','Village not listed in postal-office records. Confirm separately.')}} 
-  if(ps){const value=ps.value.trim();if(!value)paint(ps,'','');else{unknown.push('Police Station');paint(ps,'warn','Postal records do not verify police jurisdiction. Confirm separately.')}}
+  if(area){const a=area.value.trim();if(!a)fail(area,'Enter your village / area.');else if(matches(sameDistrict.map(x=>x.Name),a))paint(area,'ok','✓ Name matches a listed post office');else paint(area,'warn','Village name is not listed as a post office. Check the spelling.')}
+  // Postal directory does not contain a reliable nationwide police-jurisdiction field.
+  if(ps)paint(ps,'','');
+
   return {ok,unknown};
  }
  async function refresh(){
   const p=pin.value.trim(),g=++generation;loadedPin='';rows=null;failed=false;
-  for(const e of fields)paint(e,'','');suggest(po,[]);suggest(area,[]);suggest(ps,[]);removePostalOptions(st);removePostalOptions(dt);
+  retry.hidden=true;for(const e of fields)paint(e,'','');suggest(po,[]);suggest(area,[]);suggest(ps,[]);removePostalOptions(st);removePostalOptions(dt);
   if(!india()||!/^[1-9]\d{5}$/.test(p)){if(india()&&p)validate();return}
   paint(pin,'warn','Checking PIN code…');
   try{const data=await postal(p);if(g!==generation||!pin.isConnected||p!==pin.value.trim()||!india())return;
@@ -8606,9 +8621,8 @@ window.so100BindAddress=({pin,po,area,ps,st,dt,co})=>{
    if(!pin.isConnected)return false;
    // A lookup in flight may have been invalidated by a PIN change; validate checks the exact current PIN.
    const r=validate();if(!r.ok){fields.find(e=>e.getAttribute('aria-invalid')==='true')?.focus();return false}
-   if(r.unknown.length&&!window.confirm(r.manual?'Postal lookup is temporarily unavailable. Confirm your address is correct. The Owner will check it manually before processing. Continue?':r.unknown.join(' and ')+' require independent review. If postal lookup is unavailable at submission, the Owner will verify the address manually. Confirm your details are correct. Continue?'))return false;
-   // Client confirmation is not verification; server independently checks and marks any outage.
-   if(typeof draft!=='undefined')draft.addressManualConfirmed='yes';
+   // No browser confirmation popup. Server independently verifies postal fields.
+   if(typeof draft!=='undefined')delete draft.addressManualConfirmed;
    return true;
   }finally{advancing=false}
  };
@@ -11553,6 +11567,7 @@ window.so95SubmitIssue=(id,kind,code='')=>{
   DOCUMENT_MISSING_OR_INVALID:'A document is missing or invalid. Select your documents again before retrying.',
   DOCUMENT_REFERENCE_INVALID:'Secure document verification failed. Check your documents and submit again.',
   APPLICATION_VALIDATION_FAILED:'Check your application details, then submit again using this same reference.',
+  POSTAL_LOOKUP_UNAVAILABLE:'Postal lookup is temporarily unavailable. Wait briefly, then submit again using this same reference.',
   SITE_MAINTENANCE:'The website is temporarily under maintenance. Return later to retry using this same reference.'
  };
  p.textContent=kind==='duplicate'?'A non-cancelled application for this service already exists. Use its previous tracking ID or contact support. You can reapply after cancellation. Do not pay twice for the same application.':kind==='retry'?(retryMessages[code]||'Check the application details and retry using the same reference.'):kind==='upload'?'Document upload or form preparation could not be completed. Check your documents and connection, then try again.':kind==='saved'?'The server saved your application. Use the same Submit button to open checkout again. Do not create another application.':'The server has not confirmed this submission. An application may already exist. Do not pay or submit a second application until the reference is checked.';
