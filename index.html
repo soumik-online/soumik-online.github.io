@@ -1888,7 +1888,7 @@ body.so44-home-active #serviceCards{scroll-margin-top:15px}
 /* Main navigation improvements scoped to homepage */
 body.so44-home-active header.top .topinner{min-height:66px!important;padding:8px 16px!important}
 body.so44-home-active header.top #soumikMainNav>button:not(#ownerTop){padding:10px 11px!important}
-body.so44-home-active header.top #soumikMainNav>button:nth-of-type(4){display:inline-flex!important}
+body.so44-home-active header.top #soumikMainNav>button[data-so116-nav='3']{display:inline-flex!important}
 body.so44-home-active #so44-utility{min-height:36px!important}
 @media(max-width:1240px){body.so44-home-active .so45-services{grid-template-columns:repeat(4,minmax(0,1fr))}body.so44-home-active .so45-service{min-height:138px}body.so44-home-active .so45-why{margin-left:24px;margin-right:24px}}
 @media(max-width:850px){body.so44-home-active .so45-hero{grid-template-columns:1fr}body.so44-home-active .so45-hero-copy{padding:30px 24px 24px!important}body.so44-home-active .so45-hero-art{min-height:235px}body.so44-home-active .so45-hero-art img{object-position:50% 50%}body.so44-home-active .so45-section{padding:22px 18px}body.so44-home-active .so45-why{grid-template-columns:repeat(2,minmax(0,1fr));margin:9px 18px 22px;padding:17px}body.so44-home-active .so45-why-title{grid-column:span 2}}
@@ -1939,23 +1939,23 @@ body.so44-home-active #so44-utility{min-height:36px!important}
     </div>
     <button type="button" class="soumik-menu-toggle" id="soumikMenuToggle" aria-expanded="false" aria-controls="soumikMainNav" onclick="window.soumikToggleMobileMenu()">☰ <span>Menu</span></button>
     <nav class="nav" id="soumikMainNav">
-     <button onclick="go('home')">
+     <button onclick="go('home')" data-so116-nav="0">
       Home
      </button>
-     <button onclick="go('services')">
+     <button onclick="go('services')" data-so116-nav="1">
       Services
      </button>
-     <button onclick="go('tracking')">
+     <button onclick="go('tracking')" data-so116-nav="2">
       Tracking
      </button>
-     <button onclick="go('pvc')">
+     <button onclick="go('pvc')" data-so116-nav="3">
       PVC & Downloads
      </button>
-     <button onclick="go('support')">
+     <button onclick="go('support')" data-so116-nav="4">
       Support
      </button>
-     <button id="soumikHelpNav" type="button" onclick="window.soumikToggleHelp(true)">🤖 Help</button>
-     <button onclick="go('reviews')">
+     <button id="soumikHelpNav" type="button" onclick="window.soumikToggleHelp(true)" data-so116-nav="5">🤖 Help</button>
+     <button onclick="go('reviews')" data-so116-nav="6">
       ⭐ Reviews
      </button>
      <div class="soumik-language-control" title="Choose language / ভাষা নির্বাচন করুন">
@@ -1971,7 +1971,7 @@ body.so44-home-active #so44-utility{min-height:36px!important}
       </select>
       <span class="soumik-language-chevron" aria-hidden="true">⌄</span>
      </div>
-     <button class="btn purple" id="ownerTop" onclick="go('adminlogin')">
+     <button class="btn purple" id="ownerTop" onclick="go('adminlogin')" data-so116-nav="7">
       🔐 Owner Login
      </button>
     </nav>
@@ -8941,7 +8941,7 @@ W.so115ManageTraining=async()=>{
  try{await readSettings();if(config)loadGIS().then(()=>{if(!disposed)connect.disabled=false}).catch(e=>status(cn,e.message,true))}catch(e){status(cn,e.message,true)}
 };
 function labels(){const l=D.getElementById('lang')?.value;return l==='bn'?['অ্যাপ ডাউনলোড','ট্রেনিং ভিডিও','Training Video Management']:l==='hi'?['ऐप डाउनलोड','ट्रेनिंग वीडियो','Training Video Management']:['Download App','Training Videos','Training Video Management']}
-function mount(){const nav=D.getElementById('soumikMainNav'),t=labels();if(nav){for(const [id,label,fn] of [['so115-download-nav',t[0],W.so115DownloadApp],['so115-training-nav',t[1],W.so115PublicTraining]]){let b=D.getElementById(id);if(!b){b=btn(label,fn);b.id=id;b.className='so115-nav-button';const target=nav.querySelector('button[onclick*="tracking"]');if(target)target.after(b);else nav.append(b)}if(b.textContent!==label)b.textContent=label;}}const sidebar=D.querySelector('#app .so28-sidebar');if(sidebar&&frontOwner()&&!sidebar.querySelector('[data-so115-training]')){const b=btn('▶ Training Video Management',W.so115ManageTraining);b.dataset.so115Training='1';const review=sidebar.querySelector('[data-so98-review]');if(review)review.after(b);else sidebar.append(b);}}
+function mount(){const nav=D.getElementById('soumikMainNav'),t=labels();if(nav){for(const [id,label,fn] of [['so115-download-nav',t[0],W.so115DownloadApp],['so115-training-nav',t[1],W.so115PublicTraining]]){let b=D.getElementById(id);if(!b){b=btn(label,()=>{W.soumikToggleMobileMenu?.(false);fn()});b.id=id;b.className='so115-nav-button';const target=id==='so115-training-nav'?(D.getElementById('so115-download-nav')||nav.querySelector('button[onclick*="tracking"]')):nav.querySelector('button[onclick*="tracking"]');if(target)target.after(b);else nav.append(b)}if(b.textContent!==label)b.textContent=label;}}const sidebar=D.querySelector('#app .so28-sidebar');if(sidebar&&frontOwner()&&!sidebar.querySelector('[data-so115-training]')){const b=btn('▶ Training Video Management',W.so115ManageTraining);b.dataset.so115Training='1';const review=sidebar.querySelector('[data-so98-review]');if(review)review.after(b);else sidebar.append(b);}}
 let pending=false;function schedule(){if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;mount()})}}
 function init(){mount();new MutationObserver(schedule).observe(D.body,{subtree:true,childList:true});D.addEventListener('change',e=>{if(e.target.id==='lang')schedule()})}
 if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',init,{once:true});else init();
@@ -9830,7 +9830,7 @@ W.home=makeHome;
 // An existing footer holds working navigation and configurable links; localize its text without replacing it.
 function replaceFirstText(el,value){if(!el)return;const n=[...el.childNodes].find(x=>x.nodeType===3 && x.nodeValue.trim());if(n)n.nodeValue=value+' ';else el.insertBefore(document.createTextNode(value+' '),el.firstChild)}
 function localizeNav(){
- const nav=[...document.querySelectorAll('#soumikMainNav > button')];
+ const nav=[...document.querySelectorAll('#soumikMainNav > button[data-so116-nav]')];
  if(nav.length>=8){
   const l=language();
   const words={
@@ -9838,7 +9838,7 @@ function localizeNav(){
     bn:['হোম','পরিষেবাসমূহ','আবেদন ট্র্যাকিং','পিভিসি ও ডাউনলোড','সহায়তা','🤖 সাহায্য','⭐ রিভিউ','🔐 ওনার লগইন'],
     hi:['होम','सेवाएँ','आवेदन ट्रैकिंग','पीवीसी और डाउनलोड','सहायता','🤖 मदद','⭐ समीक्षाएँ','🔐 ओनर लॉगिन']
   };
-  nav.forEach((el,i)=>{if(words[l][i])el.textContent=words[l][i]});
+  nav.forEach(el=>{const value=words[l]?.[Number(el.dataset.so116Nav)];if(value&&el.textContent!==value)el.textContent=value});
  }
  const sub=document.querySelector('header.top .brand small');if(sub)sub.textContent={en:'Digital Services',bn:'ডিজিটাল পরিষেবা',hi:'डिजिटल सेवाएँ'}[language()];
  const menu=document.querySelector('#soumikMenuToggle span');if(menu)menu.textContent={en:'Menu',bn:'মেনু',hi:'मेन्यू'}[language()];
@@ -9962,7 +9962,7 @@ const previousGoStep=W.goStep;
 if(typeof previousGoStep==='function')W.goStep=function(){const out=previousGoStep.apply(this,arguments);refresh41('apply');return out};
 function refresh41(page){const home=!!document.querySelector('#app > .so41-home');document.body.classList.toggle('so41-home-active',home);document.body.classList.toggle('so41-checkout-page',!!document.querySelector('.soumik-checkout'));document.body.classList.toggle('so41-subpage',!home);translateMajor();}
 function translateMajor(){const l=language(),a=labels[l];const brand=document.querySelector('.so41-home .so41-online');if(brand)brand.textContent='ONLINE';
- const navWords={en:['Home','Services','Tracking','PVC & Downloads','Support','🤖 Help','⭐ Reviews','Owner Login'],bn:['হোম','পরিষেবাসমূহ','আবেদন ট্র্যাকিং','পিভিসি ও ডাউনলোড','সহায়তা','🤖 সাহায্য','⭐ রিভিউ','ওনার লগইন'],hi:['होम','सेवाएँ','आवेदन ट्रैकिंग','पीवीसी और डाउनलोड','सहायता','🤖 सहायता','⭐ समीक्षाएँ','ओनर लॉगिन']};document.querySelectorAll('#soumikMainNav > button').forEach((b,i)=>{if(navWords[l]?.[i])b.textContent=navWords[l][i]});
+ const navWords={en:['Home','Services','Tracking','PVC & Downloads','Support','🤖 Help','⭐ Reviews','Owner Login'],bn:['হোম','পরিষেবাসমূহ','আবেদন ট্র্যাকিং','পিভিসি ও ডাউনলোড','সহায়তা','🤖 সাহায্য','⭐ রিভিউ','ওনার লগইন'],hi:['होम','सेवाएँ','आवेदन ट्रैकिंग','पीवीसी और डाउनलोड','सहायता','🤖 सहायता','⭐ समीक्षाएँ','ओनर लॉगिन']};document.querySelectorAll('#soumikMainNav > button[data-so116-nav]').forEach(b=>{const value=navWords[l]?.[Number(b.dataset.so116Nav)];if(value&&b.textContent!==value)b.textContent=value});
  document.querySelectorAll('.so41-home [data-so41]').forEach(el=>{const k=el.dataset.so41;if(a[k])el.textContent=k==='tag'?'✓ '+a[k]:a[k]});document.querySelectorAll('.so41-home [data-so41-card]').forEach(el=>el.textContent=a.cards[Number(el.dataset.so41Card)]);document.querySelectorAll('.so41-home [data-so41-sub]').forEach(el=>el.textContent=a.sub[Number(el.dataset.so41Sub)]);document.querySelectorAll('.so41-home [data-so41-meta]').forEach(el=>el.textContent=a.meta[Number(el.dataset.so41Meta)]);document.querySelectorAll('.so41-home [data-so41-action]').forEach(el=>el.textContent=l==='bn'?'পরিষেবা খুলুন':l==='hi'?'सेवा खोलें':'Explore services');document.querySelectorAll('.so41-home [data-so41-benefit]').forEach(el=>el.textContent=a.features[Number(el.dataset.so41Benefit)]);const track=document.getElementById('homeTrack');if(track&&track.closest('.so41-home')){track.placeholder=a.trackPlaceholder;track.setAttribute('aria-label',a.trackPlaceholder)}
  // Translate common form/navigation labels without rewriting application data or input values.
  const dictionary={
@@ -10146,7 +10146,7 @@ W.application=upgradedApplication;
 
 <style id="soumik-v43-grouped-service-design">
 /* The separate Aadhaar and Download cards replace the redundant top navigation item. */
-#soumikMainNav > button:nth-of-type(4), #soumikMainNav > button[onclick*='pvc']{display:none!important}
+#soumikMainNav > button[data-so116-nav='3'], #soumikMainNav > button[onclick*='pvc']{display:none!important}
 
 /* V43: four primary service categories; PAN/Voter child services live in their own selection screens. */
 .so41-home .so41-services{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:17px!important;margin:7px 0 20px!important}
@@ -10203,9 +10203,9 @@ body.so44-home-active header.top #soumikMainNav>button:not(#ownerTop){background
 body.so44-home-active header.top #soumikMainNav>button:first-child:not(#ownerTop){background:linear-gradient(120deg,#1079ff,#024bd6)!important;color:#fff!important;box-shadow:0 5px 14px #0766d044!important}
 body.so44-home-active header.top #soumikMainNav>button:not(#ownerTop):hover{border-color:#7aabff!important;transform:translateY(-1px)}
 body.so44-home-active header.top #soumikMainNav>button:first-child:before{content:'⌂';font-size:17px;margin-right:6px;vertical-align:-1px}
-body.so44-home-active header.top #soumikMainNav>button:nth-of-type(2):before{content:'▦';font-size:16px;margin-right:6px;color:#1454e6}
-body.so44-home-active header.top #soumikMainNav>button:nth-of-type(3):before{content:'⌕';font-size:20px;margin-right:5px;color:#1357eb;vertical-align:-2px}
-body.so44-home-active header.top #soumikMainNav>button:nth-of-type(5):before{content:'♬';font-size:15px;margin-right:6px;color:#1357eb}
+body.so44-home-active header.top #soumikMainNav>button[data-so116-nav='1']:before{content:'▦';font-size:16px;margin-right:6px;color:#1454e6}
+body.so44-home-active header.top #soumikMainNav>button[data-so116-nav='2']:before{content:'⌕';font-size:20px;margin-right:5px;color:#1357eb;vertical-align:-2px}
+body.so44-home-active header.top #soumikMainNav>button[data-so116-nav='4']:before{content:'♬';font-size:15px;margin-right:6px;color:#1357eb}
 body.so44-home-active header.top #ownerTop{border:0!important;border-radius:12px!important;background:linear-gradient(120deg,#6424fa,#b422e5)!important;color:#fff!important;font-size:12px!important;font-weight:850!important;padding:12px 15px!important;box-shadow:0 5px 14px #8825c844!important}
 body.so44-home-active header.top .soumik-language-control{display:flex!important;align-items:center!important;border-radius:12px!important;border:1px solid #d4e4fb!important;background:linear-gradient(#fff,#e9f2ff)!important;padding:0 8px!important;min-width:0!important}
 body.so44-home-active header.top .soumik-language-control select{background:transparent!important;border:0!important;font-size:12px!important;font-weight:750!important;min-width:60px;max-width:90px;height:41px;color:#17336c!important}
@@ -12674,3 +12674,23 @@ if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',init,{once:tru
 </script>
 
 <style id="so113-proof-scanner">.so111-id-note{display:none!important}.so113-scan-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.so113-scan-bar button{min-height:44px}.so113-scan-bar progress{width:100%;height:10px}.so113-scan-bar [hidden]{display:none!important}</style>
+
+<style id="so116-training-nav-style">
+body header.top #soumikMainNav.nav > button#so115-training-nav {
+ display:inline-flex!important;align-items:center!important;gap:7px!important;
+ color:#fff!important;background:#c90019!important;border:1px solid #c90019!important;
+ border-radius:11px!important;font-weight:800!important;white-space:nowrap!important;
+ box-shadow:0 3px 9px #c9001926!important;
+}
+body header.top #soumikMainNav.nav > button#so115-training-nav:hover,
+body header.top #soumikMainNav.nav > button#so115-training-nav:focus-visible {
+ background:#a80015!important;border-color:#a80015!important;color:white!important;
+}
+body header.top #soumikMainNav.nav > button#so115-training-nav::before {
+ content:""!important;display:inline-block!important;width:22px;height:15px;flex:0 0 22px;
+ border-radius:4px;background:#fff!important;margin:0!important;
+}
+body header.top #soumikMainNav.nav > button#so115-training-nav::before {
+ background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 17'%3E%3Crect width='24' height='17' rx='4' fill='white'/%3E%3Cpath d='M10 4.5 16 8.5 10 12.5Z' fill='%23c90019'/%3E%3C/svg%3E") center/contain no-repeat!important;
+}
+</style>
