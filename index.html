@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-so-build="V100.14">
+<html lang="en" data-so-build="V100.15">
  <head>
   <link rel="manifest" href="./manifest.json">
   <!-- V99: refund proof archive, local OCR and PAN / EPIC format checks. -->
@@ -8827,6 +8827,127 @@ new MutationObserver(mountReview).observe(D.body,{childList:true,subtree:true});
 </script>
 
 <style id="so114-feedback-style">.so114-feedback-stars{display:flex;gap:7px;flex-wrap:wrap;margin:6px 0}.so114-feedback-stars button{font-size:29px;color:#ad7207;min-width:42px;padding:5px;background:#fff8e9;border:1px solid #e5d6aa;border-radius:9px}.so114-feedback-stars button[aria-pressed="true"]{background:#fff0bd;border-color:#ad7207}.so111-owner-cancelled .actions{flex-wrap:wrap}</style>
+
+<style id="so115-training-style">
+.so115-dialog{max-width:980px!important}.so115-dialog .so96-refund-body{display:grid;gap:14px}
+.so115-card{border:1px solid #d8e6f4;background:#fff;border-radius:15px;padding:16px;min-width:0;display:grid;gap:11px}
+.so115-card h3{color:#123466;font-size:17px;margin:0;overflow-wrap:anywhere}.so115-card p{margin:0;line-height:1.6;color:#374a65}
+.so115-card small{font-size:12px;color:#52657a;line-height:1.5}.so115-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.so115-dialog button,.so115-link{min-height:40px;padding:10px 14px;border-radius:9px;border:1px solid #cad9ed;color:#123d80;background:#f3f7fd;font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;max-width:100%;white-space:normal}
+.so115-dialog .so96-refund-header button{border:1px solid #ffffff75;background:#ffffff22;color:white}
+.so115-dialog button.primary,.so115-link.primary{background:#0867d8;color:white;border-color:#0867d8}
+.so115-dialog button:disabled{opacity:.54;cursor:not-allowed}.so115-field{display:grid;gap:6px;font-size:13px;font-weight:700;color:#17365b;min-width:0}
+.so115-field input,.so115-field textarea,.so115-field select{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #c8d8e9;border-radius:8px;background:#f9fbff;color:#102b50;font:inherit;min-height:43px;min-width:0}
+.so115-field textarea{resize:vertical}.so115-check{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}.so115-check input{width:18px;height:18px;flex:none;accent-color:#0867d8}
+.so115-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.so115-thumb{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:11px;background:#09264f;min-height:200px;display:grid;place-items:center}
+.so115-thumb img,.so115-thumb iframe{width:100%;height:100%;object-fit:cover;border:0;position:absolute;inset:0}
+.so115-dialog .so115-play{position:absolute;bottom:12px;left:12px;background:#102b50e8;color:white;border:1px solid #ffffff88;font-weight:800}
+.so115-desc{white-space:pre-wrap;overflow-wrap:anywhere}.so115-badge{font-weight:700}
+.so115-notice{padding:10px 12px;border-radius:9px;background:#eaf5ff;color:#234367;font-size:13px;overflow-wrap:anywhere;margin:0}.so115-notice.error{background:#fff1ef;color:#a32e36}
+.so115-dialog progress{width:100%;accent-color:#0867d8}.so115-dialog [hidden]{display:none!important}
+#soumikMainNav .so115-nav-button{white-space:nowrap!important}
+#soumikMainNav #so115-download-nav{color:#084eae!important;background:#eaf4ff!important;border:1px solid #c8dcf9!important;border-radius:9px!important}
+@media(max-width:680px){.so115-grid{grid-template-columns:1fr}.so115-card{padding:13px}.so115-actions>*{flex:1 1 135px}.so115-dialog .so96-refund-header{padding:17px}.so115-thumb{min-height:200px}}
+
+</style>
+<script id="so115-training-and-app-download">
+(()=>{
+'use strict';
+const W=window,D=document,videoTable='so115_training_videos',settingsTable='so115_youtube_settings';
+const validId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{11}$/.test(v);
+const ytID=raw=>{try{const u=new URL(String(raw).trim());if(u.protocol!=='https:'||u.username||u.password||u.port)return null;let id='';if(u.hostname==='youtu.be')id=u.pathname.split('/')[1];else if(['youtube.com','www.youtube.com','m.youtube.com','www.youtube-nocookie.com'].includes(u.hostname)){const x=u.pathname.split('/');id=u.pathname==='/watch'?u.searchParams.get('v'):['embed','shorts','live'].includes(x[1])?x[2]:'';}return validId(id)?id:null;}catch{return null}};
+const node=(tag,t='',cls='')=>{const n=D.createElement(tag);n.textContent=String(t??'');if(cls)n.className=cls;return n};
+const btn=(t,fn,primary=false)=>{const b=node('button',t,primary?'primary':'');b.type='button';b.onclick=fn;return b};
+const anchor=(t,url)=>{const a=node('a',t,'so115-link');a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a};
+const card=t=>{const c=node('section','','so115-card');if(t)c.append(node('h3',t));return c};
+const actions=()=>node('div','','so115-actions');
+const field=(t,type='text',max)=>{const l=node('label',t,'so115-field'),i=node(type==='textarea'?'textarea':'input');if(type!=='textarea')i.type=type;else i.rows=4;if(max)i.maxLength=max;l.append(i);return {l,i}};
+const select=(t,opts)=>{const l=node('label',t,'so115-field'),i=node('select');for(const [v,label] of opts){const o=node('option',label);o.value=v;i.append(o)}l.append(i);return {l,i}};
+function open(title){const old=D.getElementById('so115-modal');if(old?.open){old.close();old.remove()}const d=node('dialog','','so96-refund-dialog so115-dialog');d.id='so115-modal';const head=node('header','','so96-refund-header'),h=node('h2',title),x=btn('×',()=>d.close());x.setAttribute('aria-label','Close');head.append(h,x);const body=node('div','','so96-refund-body');d.append(head,body);D.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();return {d,body}}
+const status=(n,t,error=false)=>{n.textContent=t;n.className='so115-notice'+(error?' error':'');n.hidden=!t};
+const note=()=>{let n=node('p','','so115-notice');n.hidden=true;n.setAttribute('role','status');n.setAttribute('aria-live','polite');return n};
+function client(){W.soumikSupabaseReady?.();const c=W.soumikSupabase;if(!c)throw Error('Service connection unavailable.');return c}
+function frontOwner(){return typeof admin!=='undefined'&&admin===true}
+async function owner(){if(!frontOwner())throw Error('Owner login required.');const c=client(),{data,error}=await c.rpc('so115_is_training_owner');if(error||data!==true)throw Error('Owner login and MFA required, or Training SQL is not installed.');return c}
+async function safe(b,n,f){if(b.disabled)return;b.disabled=true;try{await f()}catch(e){status(n,e?.message||'Action could not be confirmed.',true)}finally{b.disabled=false}}
+let installPrompt=null;
+W.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;});
+W.addEventListener('appinstalled',()=>{installPrompt=null;});
+W.so115DownloadApp=()=>{
+ const {body}=open('Download SOUMIK ONLINE');
+ const intro=node('p','Choose your device. Both versions use the same online services and account. Internet access is needed.');body.append(intro);
+ const android=card('Android app'),a=node('a','↓ Download Android APK','so115-link primary');a.href='./soumik-online.apk';a.download='soumik-online.apk';android.append(node('p','Download and install the official SOUMIK ONLINE Android package (3.2 MB).'),a,node('small','Install only the APK from this website. Android may ask you to approve installation from your browser.'));body.append(android);
+ const windows=card('Windows app'),msg=note();
+ const installed=W.matchMedia('(display-mode: standalone)').matches;
+ const install=btn(installed?'App window already open':'Install on Windows',async()=>{if(installPrompt){const p=installPrompt;installPrompt=null;try{await p.prompt();const choice=await p.userChoice;status(msg,choice.outcome==='accepted'?'Installation accepted.':'Installation cancelled.');}catch{status(msg,'Use the browser menu installation method below.',true)}}else status(msg,'Open the website in Edge or Chrome, then use the browser menu to install it.');},true);
+ windows.append(node('p','Install the web app from Microsoft Edge or Google Chrome and open it from your desktop or Start menu.'),install,msg,node('small','Edge: ⋯ → Apps → Install this site as an app. Chrome: ⋮ → Cast, save, and share → Install page as app (menu wording may vary). This installs a PWA, not a separate Windows .exe or .msix file.'));body.append(windows);
+};
+function thumb(id){const img=node('img');img.src='https://i.ytimg.com/vi/'+id+'/hqdefault.jpg';img.alt='YouTube training video thumbnail';img.loading='lazy';img.referrerPolicy='no-referrer';return img}
+function videoCard(r,allowPlay=true){const c=card('');if(!validId(r.video_id))return c;const art=node('div','','so115-thumb');art.append(thumb(r.video_id));if(allowPlay){const play=btn('▶ Watch video',()=>{const f=node('iframe');f.src='https://www.youtube-nocookie.com/embed/'+r.video_id+'?autoplay=1';f.title=r.title;f.allow='accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';art.replaceChildren(f)},true);play.className='so115-play';art.append(play)}c.append(art,node('h3',r.title),node('p',r.description||'','so115-desc'),anchor('Open on YouTube ↗','https://www.youtube.com/watch?v='+r.video_id));return c}
+async function pageRows(c,offset,publicOnly){let q=c.from(videoTable).select('id,video_id,title,description,published,created_at');if(publicOnly)q=q.eq('published',true);const {data,error}=await q.order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+19);if(error)throw Error('Training videos unavailable. Please try again later.');return data||[]}
+W.so115PublicTraining=async()=>{
+ const {d,body}=open('Training Videos'),grid=node('div','','so115-grid'),more=btn('Load more videos',()=>load()),n=note();let offset=0,busy=false;body.append(node('p','Learn how to use SOUMIK ONLINE with video tutorials.'),grid,more,n);
+ async function load(){if(busy||!d.isConnected)return;busy=true;more.disabled=true;status(n,'Loading videos…');try{const rows=await pageRows(client(),offset,true);if(!d.isConnected)return;for(const r of rows)grid.append(videoCard(r));offset+=rows.length;more.hidden=rows.length<20;status(n,offset===0?'No training videos published yet.':'');}catch(e){status(n,e.message,true)}finally{busy=false;more.disabled=false}}
+ await load();
+};
+let gisPromise;
+function loadGIS(){if(W.google?.accounts?.oauth2)return Promise.resolve();if(!gisPromise)gisPromise=new Promise((resolve,reject)=>{const s=node('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=()=>W.google?.accounts?.oauth2?resolve():reject(Error('Google authorization unavailable.'));s.onerror=()=>reject(Error('Google authorization blocked.'));D.head.append(s)}).catch(e=>{gisPromise=null;throw e});return gisPromise}
+const scopeUpload='https://www.googleapis.com/auth/youtube.upload',scopeRead='https://www.googleapis.com/auth/youtube.readonly';
+function apiError(r){return 'YouTube request failed ('+r.status+'). Check permission, channel, quota and Google Console.'}
+async function googleGet(path,token){const r=await fetch('https://www.googleapis.com/youtube/v3/'+path,{headers:{Authorization:'Bearer '+token},cache:'no-store',credentials:'omit',redirect:'error'});if(!r.ok)throw Error(apiError(r));return r.json()}
+function putVideo(url,file,token,onProgress,signal){return new Promise((resolve,reject)=>{const x=new XMLHttpRequest();x.open('PUT',url);x.setRequestHeader('Authorization','Bearer '+token);x.setRequestHeader('Content-Type',file.type||'application/octet-stream');x.upload.onprogress=e=>{if(e.lengthComputable)onProgress(e.loaded/e.total)};x.onload=()=>{if(x.status>=200&&x.status<300){try{resolve(JSON.parse(x.responseText))}catch{reject(Error('Upload response unavailable. Check YouTube Studio before retrying.'))}}else reject(Error('Upload not confirmed (HTTP '+x.status+'). Check YouTube Studio before retrying.'))};x.onerror=()=>reject(Error('Connection interrupted. Check YouTube Studio before retrying.'));x.onabort=()=>reject(Error('Upload cancelled. Check YouTube Studio before retrying.'));signal.addEventListener('abort',()=>x.abort(),{once:true});if(signal.aborted){reject(Error('Upload cancelled.'));return}x.send(file)})}
+W.so115ManageTraining=async()=>{
+ if(!frontOwner())return;
+ const {d,body}=open('Training Video Management'),n=note();body.append(n);status(n,'Checking Owner access…');
+ let db,token='',expires=0,config=null,uploadController=null,disposed=false,uploadUnknown=false;
+ const clear=()=>{disposed=true;token='';expires=0;uploadController?.abort()};
+ d.addEventListener('close',()=>{clear();W.removeEventListener('pagehide',clear)},{once:true});W.addEventListener('pagehide',clear,{once:true});
+ try{db=await owner()}catch(e){status(n,e.message,true);return}if(!d.isConnected)return;
+ const settings=card('YouTube channel connection'),clientId=field('Google OAuth Web Client ID','text',200),channel=field('Your YouTube Channel ID','text',24),cn=note(),controls=actions();
+ const readSettings=async()=>{const {data,error}=await db.from(settingsTable).select('client_id,channel_id').eq('singleton',true).maybeSingle();if(error)throw Error('YouTube settings unavailable.');config=data||null;clientId.i.value=config?.client_id||'';channel.i.value=config?.channel_id||''};
+ const saveConfig=btn('Save YouTube settings',()=>safe(saveConfig,cn,async()=>{await owner();const v=clientId.i.value.trim(),ch=channel.i.value.trim();if(!/^[0-9]+-[A-Za-z0-9_-]+[.]apps[.]googleusercontent[.]com$/.test(v)||!/^UC[A-Za-z0-9_-]{22}$/.test(ch))throw Error('Enter the OAuth Web client ID and your UC… channel ID.');const {error}=await db.from(settingsTable).upsert({singleton:true,client_id:v,channel_id:ch},{onConflict:'singleton'});if(error)throw Error('Settings could not be saved.');token='';expires=0;await readSettings();status(cn,'Settings saved. Click Connect Google / YouTube.');await loadGIS();connect.disabled=false;}));
+ const connect=btn('Connect Google / YouTube',()=>{if(!config||!W.google?.accounts?.oauth2)return status(cn,'Save settings and wait for the Google connection to load.',true);token='';expires=0;try{const chosenConfig={...config};const tc=google.accounts.oauth2.initTokenClient({client_id:chosenConfig.client_id,scope:scopeUpload+' '+scopeRead,include_granted_scopes:false,callback:async r=>{if(disposed)return;try{if(r.error||!r.access_token||!google.accounts.oauth2.hasGrantedAllScopes(r,scopeUpload,scopeRead))throw Error('Both YouTube permissions are required for the selected channel.');await owner();const channels=await googleGet('channels?part=id,snippet&mine=true',r.access_token);const match=channels.items?.length===1&&channels.items[0].id===chosenConfig.channel_id?channels.items[0]:null;if(!match)throw Error('Selected Google account does not correspond to the configured YouTube channel.');if(disposed||config?.client_id!==chosenConfig.client_id||config?.channel_id!==chosenConfig.channel_id)return;token=r.access_token;expires=Date.now()+Number(r.expires_in||0)*1000;status(cn,'Connected to '+String(match.snippet?.title||config.channel_id)+'. Reconnect when the session expires.');}catch(e){token='';status(cn,e.message,true)}},error_callback:()=>status(cn,'Google sign-in was closed or blocked. Open in Chrome or Edge and retry.',true)});tc.requestAccessToken({prompt:'select_account'})}catch(e){status(cn,'Google authorization could not start.',true)}},true);connect.disabled=true;
+ const disconnect=btn('Disconnect',()=>{const old=token;token='';expires=0;if(old&&W.google?.accounts?.oauth2)W.google.accounts.oauth2.revoke(old,()=>{});status(cn,'Disconnected. Connect again to upload.')});
+ controls.append(saveConfig,connect,disconnect);settings.append(node('p','Only required for direct upload or fetching metadata. Use your own Google Cloud Web application client ID and channel ID. No password or client secret is needed.'),clientId.l,channel.l,controls,cn);body.append(settings);
+ function access(){if(!token||Date.now()+60000>=expires)throw Error('Connect Google / YouTube again.');return token}
+ const editor=card('Add a YouTube link / edit training video'),url=field('YouTube video link','url',500),title=field('Video title','text',100),desc=field('Description','textarea',5000),pub=node('input'),pubLabel=node('label','Publish on website','so115-check'),en=note(),edActions=actions();pub.type='checkbox';pubLabel.prepend(pub);let editId=null;url.i.placeholder='https://www.youtube.com/watch?v=…';title.i.required=true;
+ const getDetails=btn('Fetch YouTube title & description',()=>safe(getDetails,en,async()=>{const id=ytID(url.i.value);if(!id)throw Error('Enter a valid YouTube link.');await owner();const v=await googleGet('videos?part=snippet,status&id='+encodeURIComponent(id),access());const item=v.items?.[0];if(!item)throw Error('Video details unavailable. Enter title and description manually.');title.i.value=String(item.snippet?.title||'').slice(0,100);desc.i.value=String(item.snippet?.description||'').slice(0,5000);if(item.status?.privacyStatus==='private'){pub.checked=false;status(en,'Private video. Make it public or unlisted in YouTube Studio before publishing.');}else status(en,'YouTube metadata loaded. Review before saving.');}));
+ const clearEditor=()=>{editId=null;url.i.value='';title.i.value='';desc.i.value='';pub.checked=false;save.textContent='Save training video'};
+ const save=btn('Save training video',()=>safe(save,en,async()=>{const id=ytID(url.i.value),t=title.i.value.trim(),description=desc.i.value.trim();if(!id||!t||t.length>100||description.length>5000)throw Error('Enter a valid YouTube link and title.');if(pub.checked&&!W.confirm('Confirm this video can be viewed by visitors (public or unlisted) and permits embedding. Publish it on the website?'))return;await owner();const row={video_id:id,title:t,description,published:pub.checked};const q=editId?db.from(videoTable).update(row).eq('id',editId):db.from(videoTable).insert(row);const {data,error}=await q.select('id').single();if(error||!data)throw Error(error?.code==='23505'?'This video is already in Training Videos. Edit the existing entry.':'Could not save video. Check Owner access.');clearEditor();status(en,'Training video saved.');await refresh(true);}),true);
+ edActions.append(getDetails,save,btn('Clear',clearEditor));editor.append(url.l,title.l,desc.l,pubLabel,edActions,en);body.append(editor);
+ const uCard=card('Upload video directly to your YouTube channel'),file=field('Video file','file'),ut=field('YouTube title','text',100),ud=field('YouTube description','textarea',5000),privacy=select('YouTube visibility',[['','Select visibility'],['private','Private'],['unlisted','Unlisted'],['public','Public']]),kids=select('Is this video made for kids?',[['','Choose an answer'],['no','No, not made for kids'],['yes','Yes, made for kids']]),un=note(),progress=node('progress'),uploadActions=actions();file.i.accept='video/*';progress.max=100;progress.value=0;progress.hidden=true;
+ const upload=btn('Upload to YouTube',()=>safe(upload,un,async()=>{if(uploadUnknown)throw Error('Check YouTube Studio first to avoid duplicate upload. Reopen this screen only after checking.');const f=file.i.files?.[0],t=ut.i.value.trim(),de=ud.i.value.trim(),visibility=privacy.i.value;if(!f||!/^video\//.test(f.type)||f.size<=0||f.size>256*1024*1024*1024||!t||t.length>100||de.length>5000||!['public','private','unlisted'].includes(visibility)||!['yes','no'].includes(kids.i.value))throw Error('Choose a video, title, visibility and audience.');const auth=access();await owner();if(!W.confirm('Upload '+f.name+' to your connected YouTube channel as '+visibility+'? The website entry will be saved as a draft.'))return;
+ uploadController=new AbortController();const signal=uploadController.signal;cancel.disabled=false;progress.value=0;progress.hidden=false;status(un,'Starting upload…');
+ try{
+ const r=await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',{method:'POST',headers:{Authorization:'Bearer '+auth,'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':f.type,'X-Upload-Content-Length':String(f.size)},body:JSON.stringify({snippet:{title:t,description:de,categoryId:'27'},status:{privacyStatus:visibility,selfDeclaredMadeForKids:kids.i.value==='yes'}}),signal,cache:'no-store',redirect:'error',credentials:'omit'});
+ if(!r.ok)throw Error(apiError(r));
+ const location=r.headers.get('Location');if(!location)throw Error('YouTube did not expose an upload URL. Use YouTube Studio and paste the link.');
+ const u=new URL(location);if(u.protocol!=='https:'||!['www.googleapis.com','youtube.googleapis.com'].includes(u.hostname)||u.username||u.password||u.port||!u.pathname.startsWith('/upload/youtube/'))throw Error('Unexpected upload destination. Upload stopped.');
+ uploadUnknown=true;const res=await putVideo(u.href,f,auth,v=>{progress.value=Math.round(v*100);status(un,'Uploading '+Math.round(v*100)+'%…')},signal);
+ if(!validId(res.id))throw Error('Upload response missing video ID. Check YouTube Studio before retrying.');
+ uploadUnknown=false;const link='https://www.youtube.com/watch?v='+res.id;
+ // Populate the editor even if website save fails, so the uploaded video can be recovered without uploading twice.
+ editId=null;url.i.value=link;title.i.value=t;desc.i.value=de;pub.checked=false;file.i.value='';progress.value=100;
+ status(un,'YouTube accepted the video: '+link+' — processing may still be in progress. Saving website draft…');
+ try{await owner();const {data,error}=await db.from(videoTable).insert({video_id:res.id,title:t,description:de,published:false}).select('id').single();if(error||!data)throw Error('Draft save failed');editId=data.id;save.textContent='Update training video';status(un,'YouTube upload accepted; website draft saved. Wait for YouTube processing and confirm visibility in Studio before publishing. '+link);await refresh(true)}catch{status(un,'YouTube accepted the video. Website draft was not confirmed. Copy this link or use the populated editor to save it; do NOT upload again. '+link,true)}
+ }finally{cancel.disabled=true;uploadController=null;}
+ }),true);
+ const cancel=btn('Cancel upload',()=>uploadController?.abort());cancel.disabled=true;uploadActions.append(upload,cancel);uCard.append(node('p','Select a video on this device. It is transferred directly to YouTube, not saved in Supabase. Stay on this page until it finishes. The website entry is always saved unpublished.'),file.l,ut.l,ud.l,privacy.l,kids.l,uploadActions,progress,un,anchor('Open YouTube Studio ↗','https://studio.youtube.com/'));body.append(uCard);
+ const library=card('Saved Training Videos'),list=node('div','','so115-grid'),ln=note(),nav=actions(),more=btn('Load more',()=>refresh(false));let offset=0,loading=false;
+ async function refresh(reset){if(loading||disposed)return;loading=true;more.disabled=true;status(ln,'Loading…');if(reset){offset=0;list.replaceChildren()}try{await owner();const rows=await pageRows(db,offset,false);if(disposed)return;for(const r of rows){const c=videoCard(r,false),a=actions();c.append(node('small',r.published?'Published on website':'Unpublished draft','so115-badge'));const edit=btn('Edit',()=>{editId=r.id;url.i.value='https://www.youtube.com/watch?v='+r.video_id;title.i.value=r.title;desc.i.value=r.description;pub.checked=r.published;save.textContent='Update training video';editor.scrollIntoView({behavior:'smooth',block:'start'});title.i.focus()});const publish=btn(r.published?'Unpublish':'Publish',()=>safe(publish,ln,async()=>{if(!r.published&&!W.confirm('Confirm the video is processed, public or unlisted, and allows embedding. Publish on the website?'))return;await owner();const {data,error}=await db.from(videoTable).update({published:!r.published}).eq('id',r.id).select('id').single();if(error||!data)throw Error('Website publication could not be changed.');await refresh(true)}));const del=btn('Remove from website',()=>safe(del,ln,async()=>{if(!W.confirm('Remove only the website listing? The YouTube video will not be deleted.'))return;await owner();const {data,error}=await db.from(videoTable).delete().eq('id',r.id).select('id').single();if(error||!data)throw Error('Listing could not be removed.');if(editId===r.id)clearEditor();await refresh(true)}));a.append(edit,publish,del);c.append(a);list.append(c)}offset+=rows.length;more.hidden=rows.length<20;status(ln,offset===0?'No videos added yet.':'');}catch(e){status(ln,e.message,true)}finally{loading=false;more.disabled=false}}
+ nav.append(btn('Refresh',()=>refresh(true)),more);library.append(nav,list,ln);body.append(library);status(n,'');
+ await refresh(true);
+ try{await readSettings();if(config)loadGIS().then(()=>{if(!disposed)connect.disabled=false}).catch(e=>status(cn,e.message,true))}catch(e){status(cn,e.message,true)}
+};
+function labels(){const l=D.getElementById('lang')?.value;return l==='bn'?['অ্যাপ ডাউনলোড','ট্রেনিং ভিডিও','Training Video Management']:l==='hi'?['ऐप डाउनलोड','ट्रेनिंग वीडियो','Training Video Management']:['Download App','Training Videos','Training Video Management']}
+function mount(){const nav=D.getElementById('soumikMainNav'),t=labels();if(nav){for(const [id,label,fn] of [['so115-download-nav',t[0],W.so115DownloadApp],['so115-training-nav',t[1],W.so115PublicTraining]]){let b=D.getElementById(id);if(!b){b=btn(label,fn);b.id=id;b.className='so115-nav-button';const target=nav.querySelector('button[onclick*="tracking"]');if(target)target.after(b);else nav.append(b)}if(b.textContent!==label)b.textContent=label;}}const sidebar=D.querySelector('#app .so28-sidebar');if(sidebar&&frontOwner()&&!sidebar.querySelector('[data-so115-training]')){const b=btn('▶ Training Video Management',W.so115ManageTraining);b.dataset.so115Training='1';const review=sidebar.querySelector('[data-so98-review]');if(review)review.after(b);else sidebar.append(b);}}
+let pending=false;function schedule(){if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;mount()})}}
+function init(){mount();new MutationObserver(schedule).observe(D.body,{subtree:true,childList:true});D.addEventListener('change',e=>{if(e.target.id==='lang')schedule()})}
+if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+
+</script>
 </body>
 <style id="soumik-v4-fixes">
 body.so-private-page .footer,body.so-private-page footer.soumik-footer-modern{display:none!important}
