@@ -1,0 +1,33 @@
+{
+  "background_color": "#ffffff",
+  "description": "SOUMIK ONLINE is an independent digital service assistance platform offering online application support, PAN and Voter Card assistance, application tracking, document support and payment management.",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "SOUMIK ONLINE",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "SOUMIK ONLINE",
+  "start_url": "/",
+  "theme_color": "#081c5b",
+  "icons": [
+    {
+      "src": "https://soumik-online.github.io/favicon.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "isSquare": true,
+      "isPng": true,
+      "isWebp": false,
+      "isJpg": false,
+      "width": 512,
+      "is512x512": true,
+      "is256x256": false,
+      "is192x192": false
+    }
+  ],
+  "lang": "en",
+  "categories": [
+    "business",
+    "productivity",
+    "utilities"
+  ]
+}
