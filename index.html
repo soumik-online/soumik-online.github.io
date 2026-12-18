@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-so-build="V100.13">
+<html lang="en" data-so-build="V100.14">
  <head>
   <!-- V99: refund proof archive, local OCR and PAN / EPIC format checks. -->
   <!-- V97: remove a sensitive refund token from the visible URL before other scripts run. -->
@@ -2342,7 +2342,7 @@ if(adm)return `<div class="soumik-owner-application-list">${arr.length?arr.map(a
 const id=encodeURIComponent(a.id),status=String(a.status||'Submitted'),payment=String(a.paymentStatus||'PENDING');
 const paid=payment==='PAID'||payment==='CASH_CONFIRMED';
 if(window.so72OwnerTestComplete?.(a))return window.so72TestCard(a);
-if(so67Cancelled(a))return `<article class="soumik-owner-app-card so111-owner-cancelled"><div class="soumik-owner-app-info"><div class="soumik-owner-app-fields"><div><small>TRACKING ID</small><strong>${esc(a.id)}</strong></div><div><small>APPLICANT</small><b>${esc(a.fullName||'—')}</b></div><div><small>SERVICE</small><b>${esc(SERVICES[a.type]?.name||a.type||'—')}</b></div><div><small>STATUS</small><span class="pill">Cancelled</span></div></div><div class="so111-owner-summary" data-so111-owner="${esc(a.id)}">Loading refund status…</div></div><div class="actions"><button class="btn mini outline" onclick="so96OpenOwnerRefund(decodeURIComponent('${id}'))">↩ Refund</button><button class="btn mini outline" onclick="so111OwnerContact(decodeURIComponent('${id}'),'whatsapp')">WhatsApp</button><button class="btn mini outline" onclick="so111OwnerContact(decodeURIComponent('${id}'),'email')">Email</button><button class="btn mini red" onclick="so52DeleteConfirm(decodeURIComponent('${id}'))">🗑 Delete</button></div></article>`;
+if(so67Cancelled(a))return `<article class="soumik-owner-app-card so111-owner-cancelled"><div class="soumik-owner-app-info"><div class="soumik-owner-app-fields"><div><small>TRACKING ID</small><strong class="soumik-owner-track">${esc(a.id)}</strong><button class="btn mini outline" type="button" onclick="so60CopyTracking(decodeURIComponent('${id}'),this)">📋 Copy ID</button></div><div><small>APPLICANT</small><b>${esc(a.fullName||'—')}</b></div><div><small>SERVICE</small><b>${esc(SERVICES[a.type]?.name||a.type||'—')}</b></div><div><small>STATUS</small><span class="pill">Cancelled</span></div></div><div class="so111-owner-summary" data-so111-owner="${esc(a.id)}">Loading refund status…</div></div><div class="actions"><button class="btn mini outline" onclick="so96OpenOwnerRefund(decodeURIComponent('${id}'))">↩ Refund</button><button class="btn mini outline" onclick="so111OwnerContact(decodeURIComponent('${id}'),'whatsapp')">WhatsApp</button><button class="btn mini outline" onclick="so111OwnerContact(decodeURIComponent('${id}'),'email')">Email</button><button class="btn mini outline" onclick="so103FeedbackManager(decodeURIComponent('${id}'))">Feedback</button><button class="btn mini red" onclick="so52DeleteConfirm(decodeURIComponent('${id}'))">🗑 Delete</button></div></article>`;
 return `<article class="soumik-owner-app-card"><div class="soumik-owner-app-info"><div class="soumik-owner-app-fields"><div><small>TRACKING ID</small><strong class="soumik-owner-track">${esc(a.id)}</strong><button class="btn mini outline" type="button" onclick="so60CopyTracking(decodeURIComponent('${id}'),this)">📋 Copy ID</button></div><div><small>SERVICE</small><b>${esc(SERVICES[a.type]?.name||a.type||'—')}</b></div><div><small>APPLICANT</small><b>${esc(a.fullName||'—')}</b></div><div><small>DATE</small><b>${esc(String(a.date||'').slice(0,10)||'—')}</b></div><div><small>STATUS</small><span class="pill ${esc(status.replace(/ /g,'-'))}">${esc(status)}</span></div></div><button type="button" class="btn mini so64-app-message" onclick="soumikOpenReferenceEditor(decodeURIComponent('${id}'))">🔔 Write Message / Notification</button> ${String(a.addressVerification||'').startsWith('MANUAL_REVIEW_REQUIRED:')?'<p class="so108-address-review" role="status">⚠ Address: manual verification required before processing</p>':''}<p class="soumik-owner-payline">${payment.startsWith('CASH')?'💵 Cash Payment':'💳 Online Payment'} — ${esc(payment)}</p><div class="soumik-owner-receiptbox"><b>PAYMENT RECEIPT</b><div class="soumik-owner-action-grid"><button class="btn green mini" onclick="openReceipt(decodeURIComponent('${id}'))">📄 Receipt / PDF</button><button class="btn mini" onclick="soumikOwnerPaymentShare('${id}','email')">✉️ Email Receipt Details</button><button class="btn outline mini" onclick="soumikOwnerPaymentShare('${id}','whatsapp')">🟢 WhatsApp Receipt Details</button><button class="btn outline mini" onclick="openReceipt(decodeURIComponent('${id}'))">📤 View / Share PDF</button><button class="btn green mini so60-wa-pdf" type="button" onclick="so60ShareReceiptWhatsApp(decodeURIComponent('${id}'))">📎 Share PDF via WhatsApp</button></div></div></div><div class="soumik-owner-app-actions"><button class="btn mini" onclick="openReceipt(decodeURIComponent('${id}'))">📄 View / PDF</button><button class="btn mini outline" onclick="soumikShareUpdate(decodeURIComponent('${id}'),'whatsapp')">🟢 WhatsApp Status</button><button class="btn mini so60-wa-pdf" type="button" onclick="so60ShareReceiptWhatsApp(decodeURIComponent('${id}'))">📎 Share Paid PDF</button><button class="btn mini outline" onclick="soumikShareUpdate(decodeURIComponent('${id}'),'email')">✉️ Email Status</button><label class="soumik-owner-status-label">⚙ Update status<select id="status_${esc(a.id)}" onchange="soumikInstantStatus(this,decodeURIComponent('${id}'))" aria-label="Update application status for ${esc(a.id)}">${ADMIN_STATUSES.map(st=>`<option value="${esc(st)}" ${status===st?'selected':''} ${st==='Payment Pending'&&paid?'disabled':''}>${statusIcon(st)} ${esc(st)}${st==='Payment Pending'&&paid?' — payment already confirmed':''}</option>`).join('')}</select></label><span class="soumik-status-save-hint">✓ Selecting a status saves automatically</span><button class="btn mini outline" onclick="soumikShowHistory(decodeURIComponent('${id}'))">🕒 Timeline</button><button class="btn mini outline" onclick="soumikOwnerEditApplication(decodeURIComponent('${id}'))">✏️ Edit</button><button class="btn mini outline" onclick="soumikShowPayment(decodeURIComponent('${id}'))">💳 Payment</button><button class="btn mini so52-delete-action" onclick="so52DeleteConfirm(decodeURIComponent('${id}'))">🗑 Delete</button><button class="btn mini" onclick="soumikOpenReferenceEditor(decodeURIComponent('${id}'))">📨 Reference / Message</button><details class="soumik-owner-more"><summary>📂 More Actions</summary><button class="btn mini outline" onclick="adminPdfSlots(decodeURIComponent('${id}'))">📄 3 PDFs</button><button class="btn mini outline" onclick="soumikShowPayment(decodeURIComponent('${id}'))">💳 View Payment</button><button class="btn mini outline" onclick="so60CopyTracking(decodeURIComponent('${id}'),this)">📋 Copy Tracking ID</button><button class="btn mini outline" onclick="window.print()">🖨 Print / Save PDF</button></details></div></article>`;
 }).join(''):'<div class="panel">No applications found for the selected filter.</div>'}</div>`;
 return (function originalCustomerTable(){
@@ -8825,6 +8825,7 @@ new MutationObserver(mountReview).observe(D.body,{childList:true,subtree:true});
 })();
 </script>
 
+<style id="so114-feedback-style">.so114-feedback-stars{display:flex;gap:7px;flex-wrap:wrap;margin:6px 0}.so114-feedback-stars button{font-size:29px;color:#ad7207;min-width:42px;padding:5px;background:#fff8e9;border:1px solid #e5d6aa;border-radius:9px}.so114-feedback-stars button[aria-pressed="true"]{background:#fff0bd;border-color:#ad7207}.so111-owner-cancelled .actions{flex-wrap:wrap}</style>
 </body>
 <style id="soumik-v4-fixes">
 body.so-private-page .footer,body.so-private-page footer.soumik-footer-modern{display:none!important}
@@ -11745,6 +11746,41 @@ async function api(action,fields={},ownerOnly=false){
  return data;
 }
 async function run(btn,message,work,success){if(btn.disabled)return;const original=btn.textContent;btn.disabled=true;btn.textContent='Please wait…';notify(message,'');try{const data=await work();success?.(data)}catch(e){notify(message,e?.message||'Unable to complete the request.','error')}finally{btn.disabled=false;btn.textContent=original}}
+W.so114Contact=async function(id,channel='email'){
+ if(!owner()||!isId(id))return;
+ const a=state.applications.find(x=>String(x.id)===id);
+ if(!a||!so67Cancelled(a))return;
+ const {d,body}=openDialog('Cancellation & Refund Communication');
+ const loading=txt('p','Loading latest refund information…','so96-refund-alert');body.append(loading);
+ try{
+  const data=await api('owner_get',{tracking_id:id},true);if(!d.isConnected)return;
+  const r=data.refund;
+  const reason=String(r?.reason||a.adminNote||'Reason not recorded — please contact support.');
+  const service=String(SERVICES[a.type]?.name||a.type||'Application');
+  const name=String(a.fullName||'Customer');
+  const completed=r?.status==='REFUNDED';
+  const refundStatus=r?showStatus(r):'No refund record';
+  const subject='SOUMIK ONLINE | '+(completed?'Refund completed':'Application cancelled & refund update')+' | '+id;
+  const lines=['*SOUMIK ONLINE — '+(completed?'Refund Completed':'Cancellation & Refund Update')+'*','','Dear '+name+',','Your application has been cancelled.','Tracking ID: '+id,'Service: '+service,'Cancellation reason: '+reason,'Refund status: '+refundStatus];
+  if(r){lines.push('Refund amount: '+money(r.amount_paise),'Expected refund deadline: '+formatDate(r.due_at));if(completed)lines.push('Refund transaction reference / UTR: '+r.refund_utr,'Actual refund date: '+formatDate(r.paid_at),'Please check your bank account.');else lines.push('Refund has not been recorded as completed.');}
+  else lines.push('No refund record is available yet. If you have paid, please contact support.');
+  lines.push('','প্রিয় '+name+', আপনার আবেদন বাতিল হয়েছে।','ট্র্যাকিং আইডি: '+id,'বাতিলের কারণ: '+reason);
+  if(r){lines.push('ফেরত টাকার পরিমাণ: '+money(r.amount_paise),'রিফান্ডের নির্ধারিত সময়: '+formatDate(r.due_at));if(completed)lines.push('রিফান্ড সম্পন্ন: '+formatDate(r.paid_at),'ব্যাংক রেফারেন্স: '+r.refund_utr,'অনুগ্রহ করে নিজের ব্যাংক অ্যাকাউন্ট মিলিয়ে নিন।');else lines.push('রিফান্ড এখনও সম্পন্ন হিসেবে রেকর্ড হয়নি।');}else lines.push('রিফান্ডের রেকর্ড নেই। টাকা দিয়ে থাকলে সাপোর্টে যোগাযোগ করুন।');
+  lines.push('','Website: https://soumik-online.github.io/','Thank you / ধন্যবাদ — SOUMIK ONLINE');
+  const message=lines.join('\n');
+  const info=card(completed?'Refund completed':'Cancelled application');info.append(meta([['Tracking ID',id],['Applicant',name],['Service',service],['Cancellation reason',reason],['Refund status',refundStatus],...(r?[['Refund amount',money(r.amount_paise)],['Deadline (IST)',formatDate(r.due_at)]]:[]),...(completed?[['Transaction reference',r.refund_utr],['Refunded (IST)',formatDate(r.paid_at)]]:[])]));
+  const preview=noteField('Message preview — English & বাংলা','');preview.i.removeAttribute('maxlength');preview.i.value=message;preview.i.rows=12;
+  const msg=txt('p','','so96-refund-alert');msg.hidden=true;
+  const actionsBox=actions(),phone=String(r?.customer_phone||a.mobile||a.contactNumber||a.phone||'').replace(/\D/g,''),mobile=/^[6-9]\d{9}$/.test(phone)?'91'+phone:/^91[6-9]\d{9}$/.test(phone)?phone:'';
+  const wa=button('Open WhatsApp draft',()=>{if(!mobile)return notify(msg,'Registered mobile number unavailable.','error');W.open('https://wa.me/'+mobile+'?text='+encodeURIComponent(preview.i.value),'_blank','noopener,noreferrer')},channel==='whatsapp'?'primary':'');wa.disabled=!mobile;
+  const resend=button(completed?'Resend Refund Receipt Email':'Send / Resend Update Email',()=>{if(!W.confirm('Send this saved application/refund update to the registered customer email? No payment will be made.'))return;run(resend,msg,()=>api('owner_send_update',{tracking_id:id},true),out=>notify(msg,out.queued?'Email queued. Check Refund Management for delivery status.':'Email accepted by provider.','success'))},channel==='email'?'primary':'');
+  const copy=button('Copy message',async()=>{try{await navigator.clipboard.writeText(preview.i.value);notify(msg,'Message copied.','success')}catch(_){preview.i.focus();preview.i.select();notify(msg,'Select and copy the message.')}});
+  const email=String(a.email||a.emailId||a.email_id||'').trim();const draft=button('Open email draft',()=>{location.href='mailto:'+encodeURIComponent(email)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(preview.i.value)});draft.disabled=!/^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(email);
+  actionsBox.append(wa,resend,draft,copy,button('Customer Feedback',()=>{d.close();W.so103FeedbackManager?.(id)}));
+  body.replaceChildren(info,card('Share update'));const box=body.lastChild;box.append(txt('p','Edit the draft for WhatsApp or your email app. The resend email uses saved records and includes the stored refund screenshot when available. WhatsApp requires you to tap Send.'),preview.box,actionsBox,msg);
+ }catch(e){if(d.isConnected)notify(loading,e.message||'Refund information unavailable. Please retry.','error')}
+};
+
 function refundRef(r){return isId(r?.tracking_id)?r.tracking_id:''}
 function buildUPI(r){
  if(!amountValid(r?.amount_paise)||!validVpa(r?.recipient_upi_id)||!refundRef(r))throw Error('Verified refund details are incomplete.');
@@ -11804,6 +11840,7 @@ W.so96OpenOwnerRefund=async function(id,intent={}){
     const done=card('Refund completed');done.append(txt('p','Owner recorded the completed transfer. Do not send the money again.'),meta([['Customer email',r.customer_notification||'Not confirmed'],['Payment screenshot',r.refund_proof_path?'Saved securely':'Not provided']]));
     const text='SOUMIK ONLINE — Refund Completed\nTracking ID: '+id+'\nAmount: '+money(r.amount_paise)+'\nBank reference: '+r.refund_utr+'\nDate/time: '+formatDate(r.paid_at)+'\nPlease check your bank account.\n\nSOUMIK ONLINE — রিফান্ড সম্পন্ন\nট্র্যাকিং আইডি: '+id+'\nফেরত টাকার পরিমাণ: '+money(r.amount_paise)+'\nব্যাংক রেফারেন্স: '+r.refund_utr+'\nতারিখ ও সময়: '+formatDate(r.paid_at)+'\nঅনুগ্রহ করে নিজের ব্যাংক অ্যাকাউন্টে টাকা পাওয়া মিলিয়ে নিন।';
     const controls=actions();
+    controls.append(button('Full cancellation & refund message / Resend Email',()=>W.so114Contact(id,'email'),'primary'));
     controls.append(button('Copy bilingual message',async()=>{try{await navigator.clipboard.writeText(text);notify(msg,'Refund message copied.','success')}catch(_){notify(msg,'Select and copy the message below.')}}));
     if(/^91[6-9][0-9]{9}$/.test(r.customer_phone||''))controls.append(button('Send via WhatsApp',()=>W.open('https://wa.me/'+r.customer_phone+'?text='+encodeURIComponent(text),'_blank','noopener,noreferrer'),'primary'));
     const preview=noteField('Bengali + English message','');preview.i.value=text;preview.i.readOnly=true;preview.i.rows=9;
@@ -11815,6 +11852,7 @@ W.so96OpenOwnerRefund=async function(id,intent={}){
     done.append(controls,preview.box,txt('p','WhatsApp opens a draft only. Save and attach the refund screenshot manually, then tap Send. Check the recipient before sending.'));body.append(done,msg);return;
    }
    const info=card('Refund details');
+   info.append(button('Share refund update / Resend Email',()=>W.so114Contact(id,'email')));
    if(r.status==='DETAILS_REQUESTED'){info.append(txt('p','Waiting for the customer to verify their email and submit UPI details.'));const controls=actions();const resend=button('Resend Details Request',()=>run(resend,msg,()=>api('owner_resend',{tracking_id:id},true),()=>notify(msg,'Request queued for notification.','success')));controls.append(resend);info.append(controls);}
    else{info.append(meta([['Recipient name',r.recipient_name],['UPI ID',r.recipient_upi_id],['Details received',formatDate(r.details_submitted_at)]]));if(r.details_method==='QR'){const view=actions();let original=button('View Original QR',()=>run(original,msg,()=>api('owner_original_qr',{tracking_id:id},true),data=>{try{const u=new URL(data.signed_url);if(u.protocol!=='https:'||u.hostname!==new URL('https://utowfubjmyfixmucoujr.supabase.co').hostname)throw Error();const pic=doc.createElement('img');pic.src=u.href;pic.alt='Original customer QR';pic.style.cssText='max-width:260px;max-height:300px;object-fit:contain;display:block;margin:10px auto';info.querySelector('img')?.remove();info.append(pic);}catch(_){notify(msg,'Original QR unavailable.','error')}}));view.append(original);info.append(view);}}
    body.append(info);
@@ -11984,13 +12022,7 @@ W.so111CancelledTracking=(host,id,base)=>{
  // Only poll while this exact card remains on screen. Re-searching/navigating stops it.
  const timer=setInterval(()=>{if(!card.isConnected){clearInterval(timer);return}if(D.visibilityState==='visible')refresh()},60000);
 };
-W.so111OwnerContact=(id,channel)=>{
- if(typeof admin==='undefined'||!admin)return;
- const a=state.applications.find(x=>String(x.id)===String(id));if(!a||!so67Cancelled(a))return;
- const message='SOUMIK ONLINE — Your application has been cancelled. Tracking ID: '+id+'. Please check the Tracking page for the latest refund status.';
- if(channel==='whatsapp'){const phone=String(a.mobile||a.newMobile||a.phone||'').replace(/\D/g,'');const n=/^[6-9]\d{9}$/.test(phone)?'91'+phone:/^91[6-9]\d{9}$/.test(phone)?phone:'';if(!n)return W.soumikNotify?.('Registered mobile number unavailable','info');W.open('https://wa.me/'+n+'?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');}
- else{const mail=String(a.email||a.emailId||a.email_id||a.newEmail||'').trim();if(!/^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(mail))return W.soumikNotify?.('Registered email unavailable','info');location.href='mailto:'+encodeURIComponent(mail)+'?subject='+encodeURIComponent('Application Cancelled — '+id)+'&body='+encodeURIComponent(message);}
-};
+W.so111OwnerContact=(id,channel)=>W.so114Contact?.(id,channel);
 async function ownerSummary(node){if(node.dataset.so111Loaded==='1')return;node.dataset.so111Loaded='1';try{const r=await get(node.dataset.so111Owner);if(node.isConnected)node.textContent=label(r.refund_status)+(r.due_at?' • Deadline: '+fmt(r.due_at):'')+' • '+countText(r);}catch{if(node.isConnected)node.textContent='Refund summary unavailable — open Refund Management.'}}
 function scanOwner(){if(typeof admin==='undefined'||!admin)return;for(const n of D.querySelectorAll('[data-so111-owner]:not([data-so111-loaded])'))ownerSummary(n);}
 new MutationObserver(scanOwner).observe(D.body,{subtree:true,childList:true});scanOwner();
@@ -12060,7 +12092,7 @@ D.addEventListener('input',queue,true);new MutationObserver(queue).observe(D.bod
     const overview=node('section','','so96-refund-card');
     overview.append(node('h3',result.total+' reviews · '+result.pending+' hidden / pending'),node('p','Public reviews are published with an automatic reply. Emails are not identity-verified. You can edit the reply or hide spam/private information.'));
     const controls=node('div','','so96-refund-actions');
-    controls.append(btn('Refresh',()=>render()));if(offset>0)controls.append(btn('Previous',()=>{offset=Math.max(0,offset-pageSize);render()}));if(result.reviews.length>pageSize)controls.append(btn('Next',()=>{offset+=pageSize;render()}));overview.append(controls);
+    controls.append(btn('Customer Feedback / Share link',()=>{d.close();W.so103FeedbackManager?.()}),btn('Refresh',()=>render()));if(offset>0)controls.append(btn('Previous',()=>{offset=Math.max(0,offset-pageSize);render()}));if(result.reviews.length>pageSize)controls.append(btn('Next',()=>{offset+=pageSize;render()}));overview.append(controls);
     body.replaceChildren(overview);
     if(!rows.length)body.append(node('p','No customer reviews yet.','so96-refund-alert'));
     for(const r of rows){
@@ -12131,11 +12163,11 @@ async function ownerRPC(name,args){
  if(error)throw Error(error.code==='42501'?'Owner login and MFA required.':'Customer feedback service unavailable.');
  if(!data?.success)throw Error(data?.error||'Customer feedback request unavailable.');return data;
 }
-W.so103FeedbackManager=async function(){
+W.so103FeedbackManager=async function(initialSearch=""){
  if(!isOwner())return;
  const current=D.querySelector('dialog.so103-owner-feedback');if(current){current.close();current.remove()}
  const {d,body}=show('Customer Feedback','so103-owner-feedback');
- const controls=node('div','','so96-refund-card'),search=node('input');search.type='search';search.placeholder='Search tracking ID or applicant';search.maxLength=100;search.setAttribute('aria-label','Search applications');
+ const controls=node('div','','so96-refund-card'),search=node('input');search.type='search';search.placeholder='Search tracking ID or applicant';search.maxLength=100;search.setAttribute('aria-label','Search applications');search.value=typeof initialSearch==='string'?initialSearch.slice(0,100):'';
  const searchBtn=btn('Search',()=>{offset=0;render()});
  search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();offset=0;render()}});
  const subtitle=node('p','Send a private feedback link to an applicant through WhatsApp. Feedback is not published on the website.');
@@ -12166,10 +12198,10 @@ W.so103FeedbackManager=async function(){
        if(!d.isConnected)return;
        const mobile=String(out.mobile||'');if(!/^[6-9][0-9]{9}$/.test(mobile))throw Error('No valid mobile number.');
        const url=new URL('https://soumik-online.github.io/');url.hash='customer-feedback='+token;
-       const message='Hello! Thank you for choosing SOUMIK ONLINE. Please share your feedback about your application using this private link:\n'+url.href+'\nআপনার পরিষেবা সম্পর্কে মতামত দিন। লিংকটি ৩০ দিন বৈধ।';
+       const message='SOUMIK ONLINE — Customer Feedback\nDear '+String(row.applicant||'Customer')+',\nTracking ID: '+row.tracking_id+'\nPlease rate your service experience and tell us what worked well or what we can improve. Your feedback is private.\n'+url.href+'\n\nআপনার পরিষেবার অভিজ্ঞতা সম্পর্কে সৎ মতামত দিন। লিংকটি ৩০ দিন বৈধ। ধন্যবাদ।';
        const wa=node('a','Open WhatsApp','btn green');wa.href='https://wa.me/91'+mobile+'?text='+encodeURIComponent(message);wa.target='_blank';wa.rel='noopener noreferrer';
        const copy=btn('Copy feedback link',async()=>{try{await navigator.clipboard.writeText(url.href);status.textContent='Link copied.'}catch(_){status.textContent='Use Open WhatsApp to share the link.'}});
-       box.replaceChildren(wa,copy);status.textContent='Link ready. Open WhatsApp and send the message manually. Valid for 30 days.';
+       const copyMessage=btn('Copy full feedback message',async()=>{try{await navigator.clipboard.writeText(message);status.textContent='Feedback message copied.'}catch(_){status.textContent='Copy unavailable. Use WhatsApp.'}});box.replaceChildren(wa,copy,copyMessage);status.textContent='Link ready. Open WhatsApp and send the message manually. Valid for 30 days.';
        row.feedback_status='Link created';create.textContent='Create new link';
       }catch(e){status.textContent=e.message||'Could not create link.'}
       finally{create.disabled=false}
@@ -12201,7 +12233,10 @@ function openFeedback(){
  const form=node('form','','so103-feedback-form'),intro=node('p',t.lead),rl=node('label',t.rating),rating=node('select');rating.required=true;
  const placeholder=node('option',t.select);placeholder.value='';rating.append(placeholder);
  for(let i=5;i>=1;i--){const option=node('option','★'.repeat(i)+' '+i+'/5');option.value=String(i);rating.append(option)}
- rl.append(rating);
+ const stars=node('div','','so114-feedback-stars');stars.setAttribute('role','group');stars.setAttribute('aria-label',t.rating);
+ const sync=()=>{for(const b of stars.querySelectorAll('button')){const selected=Number(b.dataset.rating)<=Number(rating.value);b.textContent=selected?'★':'☆';b.setAttribute('aria-pressed',String(b.dataset.rating===rating.value));}};
+ for(let i=1;i<=5;i++){const b=btn('☆',()=>{rating.value=String(i);sync()});b.dataset.rating=String(i);b.setAttribute('aria-label',i+' / 5');stars.append(b)}
+ rating.addEventListener('change',sync);rl.append(stars,rating);
  const fl=node('label',t.comment),feedback=node('textarea');feedback.maxLength=1000;feedback.rows=5;feedback.placeholder=t.place;fl.append(feedback);
  const submit=node('button',t.send,'btn');submit.type='submit';const notice=node('p');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
  form.append(intro,rl,fl,submit,notice);body.append(form);
