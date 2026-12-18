@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-so-build="V100.12">
+<html lang="en" data-so-build="V100.13">
  <head>
   <!-- V99: refund proof archive, local OCR and PAN / EPIC format checks. -->
   <!-- V97: remove a sensitive refund token from the visible URL before other scripts run. -->
@@ -8364,42 +8364,79 @@ decorateAll();
 'use strict';
 const W=window,D=document;
 const MAX_REFUND=3*1024*1024;
-const candidates=(text)=>{
- const normalized=String(text||'').replace(/\r/g,'').replace(/[：]/g,':');
- // Only reference-labelled values; don't guess from dates, phones, order IDs or amounts.
- const refs=new Set();
- const numeric=/\b(?:UTR(?:\s*(?:no\.?|number|id))?|RRN|UPI\s*(?:transaction\s*)?(?:reference(?:\s*(?:no\.?|number|id))?|ref\.?\s*(?:no\.?|number|id)?|transaction\s*id)|bank\s*(?:reference|ref\.?)\s*(?:no\.?|number|id)?|transaction\s*reference(?:\s*(?:no\.?|number|id))?)\s*[:#-]?\s*((?:\d[ \t-]*){12})(?![ \t-]*\d|[A-Za-z])/gi;
- for(const m of normalized.matchAll(numeric)){const v=m[1].replace(/\D/g,'');if(v.length===12)refs.add(v)}
- if(refs.size)return refs.size===1?[...refs][0]:'';
- const bank=new Set();
- const alnum=/\b(?:UTR(?:\s*(?:no\.?|number|id))?|bank\s*(?:reference|ref\.?)\s*(?:no\.?|number|id)?)\s*[:#-]?\s*([A-Z0-9]{6,40})(?![A-Z0-9])/gi;
- for(const m of normalized.matchAll(alnum)){const v=m[1].toUpperCase();if(/\d/.test(v)&&/[A-Z]/.test(v))bank.add(v)}
- return bank.size===1?[...bank][0]:'';
+const candidatesDetailed=text=>{
+ const lines=String(text||'').replace(/\r/g,'').replace(/[：﹕]/g,':').split('\n').map(x=>x.trim()).filter(Boolean);
+ const primary=new Set(),secondary=new Set();
+ // Strong bank labels take precedence over an app's generic transaction ID.
+ const label=/\b(UTR(?:\s*(?:no\.?|number|id))?|RRN(?:\s*(?:no\.?|number))?|(?:UPI|Bank)\s*(?:transaction\s*)?(?:reference|ref\.?|transaction\s*id|txn\s*id)(?:\s*(?:no\.?|number|id))?|(?:transaction|txn)\s*(?:reference|ref\.?)(?:\s*(?:no\.?|number|id))?|reference\s*(?:no\.?|number|id)|(?:transaction|txn)\s*(?:id|no\.?|number))\b\s*[:#=–—-]?\s*/ig;
+ function fromValue(raw,strong){
+  const value=raw.trim().replace(/^[. :#=–—-]+\s*/,'').replace(/^[:#=–—-]+\s*/,'');
+  // Numeric reference may be split into groups by OCR.
+  const numeric=value.match(/^((?:[0-9][ \t-]*){12})(?![ \t-]*[0-9]|[A-Za-z])/);
+  if(numeric)return numeric[1].replace(/\D/g,'');
+  if(!strong)return '';
+  const match=value.match(/^([A-Z0-9][A-Z0-9-]{5,79})(?![A-Z0-9-])/i);
+  if(!match)return '';
+  const v=match[1].toUpperCase();
+  return /\d/.test(v)&&/[A-Z]/.test(v)&&!/^\d{1,4}-\d{1,2}-\d{1,4}$/.test(v)?v:'';
+ }
+ for(let i=0;i<lines.length;i++){
+  const matches=[...lines[i].matchAll(label)];
+  for(let j=0;j<matches.length;j++){
+   const m=matches[j],key=m[1].toLowerCase(),generic=/^(?:transaction|txn)\s*(?:id|no\.?|number)$/.test(key);
+   let tail=lines[i].slice(m.index+m[0].length,matches[j+1]?.index??lines[i].length).trim();
+   if(!tail&&i+1<lines.length&&/^[A-Za-z0-9][A-Za-z0-9 \t-]{5,79}$/.test(lines[i+1]))tail=lines[i+1];
+   const ref=fromValue(tail,!generic);
+   if(ref)(generic?secondary:primary).add(ref);
+  }
+ }
+ const values=primary.size?primary:secondary;
+ return {ref:values.size===1?[...values][0]:'',ambiguous:values.size>1};
 };
+const candidates=text=>candidatesDetailed(text).ref;
 W.so99ReferenceFromText=candidates;
 let loader=null;
 function loadOCR(){
  if(W.Tesseract?.createWorker)return Promise.resolve(W.Tesseract);
  if(!loader)loader=new Promise((resolve,reject)=>{
   const tag=D.createElement('script');tag.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';tag.crossOrigin='anonymous';tag.referrerPolicy='no-referrer';
-  const timer=setTimeout(()=>{tag.remove();reject(Error('OCR could not load'));},16000);
-  tag.onload=()=>{clearTimeout(timer);W.Tesseract?.createWorker?resolve(W.Tesseract):reject(Error('OCR unavailable'))};
-  tag.onerror=()=>{clearTimeout(timer);tag.remove();reject(Error('OCR unavailable'))};
+  const timer=setTimeout(()=>{tag.remove();reject(Error('Scanner could not load'));},18000);
+  tag.onload=()=>{clearTimeout(timer);W.Tesseract?.createWorker?resolve(W.Tesseract):reject(Error('Scanner unavailable'))};
+  tag.onerror=()=>{clearTimeout(timer);tag.remove();reject(Error('Scanner unavailable'))};
   D.head.append(tag);
  }).catch(e=>{loader=null;throw e});
  return loader;
 }
-async function recognize(blob){
- let worker,expired=false,timer;
+async function enhancedImage(blob){
+ if(typeof W.createImageBitmap!=='function')return null;
+ let im;
+ try{
+  im=await W.createImageBitmap(blob);
+  const scale=Math.min(2,Math.sqrt(5000000/(im.width*im.height)));
+  const canvas=D.createElement('canvas');canvas.width=Math.max(1,Math.round(im.width*scale));canvas.height=Math.max(1,Math.round(im.height*scale));
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(im,0,0,canvas.width,canvas.height);
+  const pixel=ctx.getImageData(0,0,canvas.width,canvas.height),a=pixel.data;
+  for(let i=0;i<a.length;i+=4){const g=.299*a[i]+.587*a[i+1]+.114*a[i+2];const v=Math.max(0,Math.min(255,(g-128)*1.45+128));a[i]=a[i+1]=a[i+2]=v;}
+  ctx.putImageData(pixel,0,0);return await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+ }catch(_){return null}finally{im?.close?.()}
+}
+async function recognize(blob,onProgress=()=>{},signal){
+ let worker,expired=false,timer,abort;
+ const check=()=>{if(expired||signal?.aborted)throw Error('Scan cancelled');};
  const task=(async()=>{
-  const T=await loadOCR();if(expired)throw Error('OCR timed out');
-  worker=await T.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',langPath:'https://tessdata.projectnaptha.com/4.0.0'});
-  if(expired){await worker.terminate();worker=null;throw Error('OCR timed out')}
-  const result=await worker.recognize(blob);
-  return candidates(result?.data?.text);
+  check();const T=await loadOCR();check();
+  worker=await T.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',langPath:'https://tessdata.projectnaptha.com/4.0.0',logger:m=>{if(!expired&&m.status==='recognizing text')onProgress(Math.round((m.progress||0)*100))}});
+  if(expired||signal?.aborted){await worker.terminate();worker=null;throw Error('Scan cancelled');}
+  // Work entirely in the browser; only the OCR engine/language files are fetched.
+  const original=await worker.recognize(blob);check();
+  const first=candidatesDetailed(original?.data?.text);if(first.ref||first.ambiguous)return first;
+  const alternate=await enhancedImage(blob);check();if(!alternate)return first;
+  const result=await worker.recognize(alternate);check();return candidatesDetailed(result?.data?.text);
  })();
- try{return await Promise.race([task,new Promise((_,reject)=>{timer=setTimeout(()=>{expired=true;reject(Error('OCR timed out'))},60000)})])}
- finally{clearTimeout(timer);expired=true;if(worker){try{await worker.terminate()}catch(_){}}}
+ const stop=new Promise((_,reject)=>{timer=setTimeout(()=>{expired=true;reject(Error('Scan timed out'))},80000);abort=()=>{expired=true;reject(Error('Scan cancelled'))};signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();});
+ try{return await Promise.race([task,stop])}
+ finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);expired=true;if(worker){try{await worker.terminate()}catch(_){}}}
 }
 async function imageCopy(file,max,allowed){
  if(!file||file.size<12||file.size>max)throw Error('Choose an image within '+Math.floor(max/1048576)+' MB.');
@@ -8416,32 +8453,52 @@ async function imageCopy(file,max,allowed){
 }
 W.so99BindEvidence=(file,utr,msg,options={})=>{
  const max=options.max||MAX_REFUND,allowed=options.allowed||['image/jpeg','image/png'];
- const state={image:null,busy:false,reference:'',generation:0};
+ const state={image:null,blob:null,busy:false,copying:false,generation:0,controller:null};
  const set=(t,kind='info')=>{msg.textContent=t;msg.hidden=!t;msg.style.color=kind==='error'?'#b42318':kind==='warn'?'#805500':kind==='ok'?'#08744d':'';msg.setAttribute('role','status')};
- const reset=()=>{state.generation++;state.image=null;state.busy=false;state.reference='';file.value='';utr.readOnly=false;utr.value='';set('You may enter your bank reference manually.')};
+ const ready=()=>options.allowImageOnly?'Screenshot ready. Scan again, enter the reference manually, or submit the screenshot only.':'Screenshot ready. Scan again or enter the actual bank reference manually.';
+ const bar=D.createElement('div');bar.className='so113-scan-bar';
+ const scanBtn=D.createElement('button');scanBtn.type='button';scanBtn.className='btn outline';scanBtn.textContent='Scan Screenshot / Scan Again';scanBtn.disabled=true;
+ const skipBtn=D.createElement('button');skipBtn.type='button';skipBtn.className='btn outline';skipBtn.textContent='Skip Scan';skipBtn.hidden=true;
+ const progress=D.createElement('progress');progress.max=100;progress.hidden=true;progress.setAttribute('aria-label','Screenshot scan progress');
+ bar.append(scanBtn,skipBtn,progress);
+ // The caller adds message and file to the DOM synchronously after binding.
+ queueMicrotask(()=>{if(file.isConnected)msg.before(bar)});
+ function stop(){state.generation++;state.controller?.abort();state.controller=null;state.busy=false;state.copying=false;scanBtn.disabled=!state.blob;skipBtn.hidden=true;progress.hidden=true;}
+ const reset=()=>{stop();state.image=null;state.blob=null;scanBtn.disabled=true;file.value='';utr.readOnly=false;utr.value='';set('You may enter your bank reference manually.')};
+ function validRef(v){return (options.refund?/^[A-Z0-9-]{6,80}$/:/^[A-Z0-9]{6,40}$/).test(v)}
+ async function scan(){
+  if(!state.blob||state.copying)return;
+  stop();const g=state.generation;state.controller=new AbortController();state.busy=true;scanBtn.disabled=true;skipBtn.hidden=false;progress.hidden=false;progress.removeAttribute('value');
+  const previous=utr.value;utr.readOnly=false;set('Scanning screenshot on this device…');
+  try{
+   const result=await recognize(state.blob,p=>{if(g===state.generation){progress.value=p;set('Scanning screenshot… '+p+'%')}},state.controller.signal);
+   if(g!==state.generation)return;
+   if(result.ref&&validRef(result.ref)&&utr.value===previous){utr.value=result.ref;set('Reference detected. Check it against the actual bank transaction before confirming.','ok')}
+   else if(result.ambiguous)set('More than one possible reference found. '+ready(),'warn');
+   else if(utr.value!==previous)set('Screenshot ready. Your manually entered reference was kept.','ok');
+   else set(ready(),'warn');
+  }catch(_){if(g===state.generation)set('Scanner unavailable or timed out. '+ready(),'warn')}
+  finally{if(g===state.generation){state.busy=false;state.controller=null;scanBtn.disabled=false;skipBtn.hidden=true;progress.hidden=true;utr.readOnly=false}}
+ }
+ scanBtn.addEventListener('click',scan);skipBtn.addEventListener('click',()=>{stop();utr.readOnly=false;set(ready(),'warn')});
  file.accept=allowed.join(',');
  file.addEventListener('change',async()=>{
-  const f=file.files?.[0],g=++state.generation;state.image=null;state.reference='';utr.value='';
+  stop();const f=file.files?.[0],g=state.generation;state.image=null;state.blob=null;utr.value='';scanBtn.disabled=true;
   if(!f){reset();return}
-  state.busy=true;utr.readOnly=true;set('Reading screenshot…');
+  state.copying=true;utr.readOnly=false;set('Reading screenshot…');
   try{
    const img=await imageCopy(f,max,allowed);if(g!==state.generation)return;
-   state.image=img.dataUrl;
-   // A valid file must survive an OCR failure. No reference is ever invented.
-   set('Screenshot selected. Detecting bank reference…','ok');
-   let ref='';try{ref=await recognize(img.blob)}catch(_){}
-   if(g!==state.generation)return;
-   if(ref){state.reference=ref;utr.value=ref;utr.readOnly=true;set('Bank reference detected. The Owner will verify the actual transaction.','ok')}
-   else{utr.readOnly=false;set(options.allowImageOnly?'Screenshot ready. Reference not detected; enter it if available, or submit the screenshot for Owner verification.':'Screenshot ready. Reference not detected; enter the actual bank reference manually.','warn')}
-  }catch(e){if(g===state.generation){utr.readOnly=false;set(e.message||'Invalid screenshot. Choose a valid image.','error')}}
-  finally{if(g===state.generation)state.busy=false}
+   state.image=img.dataUrl;state.blob=img.blob;state.copying=false;scanBtn.disabled=false;await scan();
+  }catch(e){if(g===state.generation){state.copying=false;set(e.message||'Invalid screenshot. Choose a valid image.','error')}}
  });
- return {reset,read(){
-  if(state.busy)throw Error('Wait for the screenshot check to finish.');
+ return {reset,scan,read({imageOnly=false}={}){
+  if(state.copying)throw Error('Wait for the screenshot to finish loading.');
   if(file.files?.length&&!state.image)throw Error('Choose a valid screenshot or remove it.');
-  const reference=state.reference||utr.value.trim().toUpperCase();
-  if(reference&&!/^[A-Z0-9]{6,40}$/.test(reference))throw Error('Enter a valid bank UTR / RRN.');
-  if(!reference&&!(options.allowImageOnly&&state.image))throw Error('Enter your bank UTR / RRN.');
+  const reference=imageOnly?'':utr.value.trim().toUpperCase();
+  if(reference&&!validRef(reference))throw Error('Enter a valid bank UTR / RRN.');
+  if(!reference&&!(options.allowImageOnly&&state.image))throw Error('Enter your bank UTR / RRN or choose a screenshot.');
+  // A valid screenshot can be submitted while OCR scans; stale scan results are cancelled.
+  if(state.busy)stop();
   return {reference,image:state.image};
  }};
 };
@@ -11769,9 +11826,11 @@ W.so96OpenOwnerRefund=async function(id,intent={}){
     const controls=actions(),b=button('Start Refund Payment',()=>run(b,msg,()=>api('owner_start',{tracking_id:id},true),()=>render()),'primary');controls.append(b);start.append(controls);body.append(start);
    }
    if(r.status==='PROCESSING'){
-    body.append(ownerQR(r));const finish=card('Record successful refund'),utr=inputField('Refund transaction reference / UTR','text','Enter verified UTR'),paid=inputField('Actual payment date and time (IST)','datetime-local'),checked=checkField('I have verified the actual transfer was completed to this recipient for the exact refund amount.');
-    utr.i.maxLength=40;paid.i.value=dateInput(new Date());paid.i.max=dateInput(new Date());const proof=inputField('Refund payment screenshot (optional)','file'),ocrMsg=txt('p','','so96-refund-alert');ocrMsg.hidden=true;const evidence=W.so99BindEvidence(proof.i,utr.i,ocrMsg,{max:3145728,allowed:['image/jpeg','image/png']});const remove=button('Remove screenshot / enter UTR manually',()=>evidence.reset());const controls=actions();
-    const complete=button('Confirm Refund Completed',()=>{let ev;try{ev=evidence.read()}catch(e){notify(msg,e.message,'error');return}const when=dateISO(paid.i.value);if(!checked.i.checked||!when||Date.parse(when)>Date.now()+60000){notify(msg,'Enter the real payment reference and time, then confirm the completed transfer.','error');return}run(complete,msg,()=>api('owner_complete',{tracking_id:id,utr:ev.reference,paid_at:when,refund_proof:ev.image,verified:true},true),()=>render())},'primary');controls.append(complete);finish.append(txt('p','Upload a cropped screenshot of only this completed transfer (JPG/PNG, up to 3 MB). It will be attached to the customer’s refund email. Do not include other transactions, PIN, OTP or unrelated account information.'),proof.box,remove,ocrMsg,utr.box,paid.box,checked.box,controls);body.append(finish);
+    if(!r.refund_proof_path)body.append(ownerQR(r));else body.append(txt('p','Screenshot saved. DO NOT SEND MONEY AGAIN. Check your bank history, then enter the real reference to finish the refund.','so96-refund-alert'));const finish=card('Record successful refund'),utr=inputField('Refund transaction reference / UTR','text','Enter verified UTR'),paid=inputField('Actual payment date and time (IST)','datetime-local'),checked=checkField('I have verified the actual transfer was completed to this recipient for the exact refund amount.');
+    utr.i.maxLength=80;paid.i.value=dateInput(new Date());paid.i.max=dateInput(new Date());const proof=inputField('Refund payment screenshot (optional)','file'),ocrMsg=txt('p','','so96-refund-alert');ocrMsg.hidden=true;const evidence=W.so99BindEvidence(proof.i,utr.i,ocrMsg,{allowImageOnly:true,refund:true,max:3145728,allowed:['image/jpeg','image/png']});const remove=button('Remove screenshot / enter UTR manually',()=>evidence.reset());const controls=actions();
+    const saveProof=button('Save Screenshot Only',()=>{let ev;try{ev=evidence.read({imageOnly:true});if(!ev.image)throw Error('Select a valid screenshot first.')}catch(e){notify(msg,e.message,'error');return}run(saveProof,msg,()=>api('owner_save_proof',{tracking_id:id,refund_proof:ev.image},true),()=>render())});
+    if(r.refund_proof_path){const view=button('View Saved Screenshot',()=>run(view,msg,()=>api('owner_refund_proof',{tracking_id:id},true),data=>{try{const u=new URL(data.signed_url);if(u.protocol!=='https:'||u.hostname!=='utowfubjmyfixmucoujr.supabase.co')throw Error();const pic=doc.createElement('img');pic.src=u.href;pic.alt='Saved refund screenshot';pic.referrerPolicy='no-referrer';pic.style.cssText='max-width:100%;max-height:65vh;object-fit:contain';finish.append(pic)}catch(_){notify(msg,'Screenshot unavailable','error')}}));controls.append(view)}
+    const complete=button('Confirm Refund Completed',()=>{let ev;try{ev=evidence.read();if(!ev.reference)throw Error('Use Save Screenshot Only if the reference is not available. A real reference is required to complete the refund.')}catch(e){notify(msg,e.message,'error');return}const when=dateISO(paid.i.value);if(!checked.i.checked||!when||Date.parse(when)>Date.now()+60000){notify(msg,'Enter the real payment reference and time, then confirm the completed transfer.','error');return}run(complete,msg,()=>api('owner_complete',{tracking_id:id,utr:ev.reference,paid_at:when,refund_proof:ev.image,verified:true},true),()=>render())},'primary');if(!r.refund_proof_path)controls.append(saveProof);controls.append(complete);finish.append(txt('p','Upload a cropped screenshot of only this completed transfer (JPG/PNG, up to 3 MB). Scan or enter the UTR. If unavailable, save the screenshot now and complete only after checking the real reference. The screenshot is attached to the customer’s email only after completion. Do not include other transactions, PIN, OTP or unrelated account information.'),proof.box,remove,ocrMsg,utr.box,paid.box,checked.box,controls);body.append(finish);
    }
    body.append(msg);
   }catch(e){if(body.isConnected)body.replaceChildren(back,txt('div',e.message,'so96-refund-alert error'))}
@@ -12456,3 +12515,5 @@ if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',init,{once:tru
 })();
 
 </script>
+
+<style id="so113-proof-scanner">.so111-id-note{display:none!important}.so113-scan-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.so113-scan-bar button{min-height:44px}.so113-scan-bar progress{width:100%;height:10px}.so113-scan-bar [hidden]{display:none!important}</style>
