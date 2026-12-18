@@ -1921,7 +1921,7 @@ body.so44-home-active #so44-utility{min-height:36px!important}
   <div><span class="so51-brand">SOUMIK <strong>ONLINE</strong></span><span class="so51-sub">DIGITAL SERVICES PLATFORM</span><span class="so51-spin" aria-hidden="true"></span></div>
 </div>
 
-  <header class="top noprint">
+  <header class="top noprint" id="so117-header">
    <div class="topinner">
     <div class="brand" onclick="go('home')">
      <img alt="SOUMIK ONLINE logo" id="logo"/>
@@ -1954,9 +1954,9 @@ body.so44-home-active #so44-utility{min-height:36px!important}
      <button onclick="go('support')" data-so116-nav="4">
       Support
      </button>
-     <button id="soumikHelpNav" type="button" onclick="window.soumikToggleHelp(true)" data-so116-nav="5">🤖 Help</button>
+     <button id="soumikHelpNav" type="button" onclick="window.soumikToggleHelp(true)" data-so116-nav="5">Help</button>
      <button onclick="go('reviews')" data-so116-nav="6">
-      ⭐ Reviews
+      Reviews
      </button>
      <div class="soumik-language-control" title="Choose language / ভাষা নির্বাচন করুন">
       <span class="soumik-language-icon" aria-hidden="true">🌐</span>
@@ -1972,7 +1972,7 @@ body.so44-home-active #so44-utility{min-height:36px!important}
       <span class="soumik-language-chevron" aria-hidden="true">⌄</span>
      </div>
      <button class="btn purple" id="ownerTop" onclick="go('adminlogin')" data-so116-nav="7">
-      🔐 Owner Login
+      Owner Login
      </button>
     </nav>
    </div>
@@ -9834,9 +9834,9 @@ function localizeNav(){
  if(nav.length>=8){
   const l=language();
   const words={
-    en:['Home','Services','Tracking','PVC & Downloads','Support','🤖 Help','⭐ Reviews','🔐 Owner Login'],
-    bn:['হোম','পরিষেবাসমূহ','আবেদন ট্র্যাকিং','পিভিসি ও ডাউনলোড','সহায়তা','🤖 সাহায্য','⭐ রিভিউ','🔐 ওনার লগইন'],
-    hi:['होम','सेवाएँ','आवेदन ट्रैकिंग','पीवीसी और डाउनलोड','सहायता','🤖 मदद','⭐ समीक्षाएँ','🔐 ओनर लॉगिन']
+    en:['Home','Services','Tracking','PVC & Downloads','Support','Help','Reviews','Owner Login'],
+    bn:['হোম','পরিষেবাসমূহ','আবেদন ট্র্যাকিং','পিভিসি ও ডাউনলোড','গ্রাহক সহায়তা','সাহায্য','রিভিউ','ওনার লগইন'],
+    hi:['होम','सेवाएँ','आवेदन ट्रैकिंग','पीवीसी और डाउनलोड','ग्राहक सहायता','मदद','समीक्षाएँ','ओनर लॉगिन']
   };
   nav.forEach(el=>{const value=words[l]?.[Number(el.dataset.so116Nav)];if(value&&el.textContent!==value)el.textContent=value});
  }
@@ -9962,7 +9962,7 @@ const previousGoStep=W.goStep;
 if(typeof previousGoStep==='function')W.goStep=function(){const out=previousGoStep.apply(this,arguments);refresh41('apply');return out};
 function refresh41(page){const home=!!document.querySelector('#app > .so41-home');document.body.classList.toggle('so41-home-active',home);document.body.classList.toggle('so41-checkout-page',!!document.querySelector('.soumik-checkout'));document.body.classList.toggle('so41-subpage',!home);translateMajor();}
 function translateMajor(){const l=language(),a=labels[l];const brand=document.querySelector('.so41-home .so41-online');if(brand)brand.textContent='ONLINE';
- const navWords={en:['Home','Services','Tracking','PVC & Downloads','Support','🤖 Help','⭐ Reviews','Owner Login'],bn:['হোম','পরিষেবাসমূহ','আবেদন ট্র্যাকিং','পিভিসি ও ডাউনলোড','সহায়তা','🤖 সাহায্য','⭐ রিভিউ','ওনার লগইন'],hi:['होम','सेवाएँ','आवेदन ट्रैकिंग','पीवीसी और डाउनलोड','सहायता','🤖 सहायता','⭐ समीक्षाएँ','ओनर लॉगिन']};document.querySelectorAll('#soumikMainNav > button[data-so116-nav]').forEach(b=>{const value=navWords[l]?.[Number(b.dataset.so116Nav)];if(value&&b.textContent!==value)b.textContent=value});
+ const navWords={en:['Home','Services','Tracking','PVC & Downloads','Support','Help','Reviews','Owner Login'],bn:['হোম','পরিষেবাসমূহ','আবেদন ট্র্যাকিং','পিভিসি ও ডাউনলোড','গ্রাহক সহায়তা','সাহায্য','রিভিউ','ওনার লগইন'],hi:['होम','सेवाएँ','आवेदन ट्रैकिंग','पीवीसी और डाउनलोड','ग्राहक सहायता','मदद','समीक्षाएँ','ओनर लॉगिन']};document.querySelectorAll('#soumikMainNav > button[data-so116-nav]').forEach(b=>{const value=navWords[l]?.[Number(b.dataset.so116Nav)];if(value&&b.textContent!==value)b.textContent=value});
  document.querySelectorAll('.so41-home [data-so41]').forEach(el=>{const k=el.dataset.so41;if(a[k])el.textContent=k==='tag'?'✓ '+a[k]:a[k]});document.querySelectorAll('.so41-home [data-so41-card]').forEach(el=>el.textContent=a.cards[Number(el.dataset.so41Card)]);document.querySelectorAll('.so41-home [data-so41-sub]').forEach(el=>el.textContent=a.sub[Number(el.dataset.so41Sub)]);document.querySelectorAll('.so41-home [data-so41-meta]').forEach(el=>el.textContent=a.meta[Number(el.dataset.so41Meta)]);document.querySelectorAll('.so41-home [data-so41-action]').forEach(el=>el.textContent=l==='bn'?'পরিষেবা খুলুন':l==='hi'?'सेवा खोलें':'Explore services');document.querySelectorAll('.so41-home [data-so41-benefit]').forEach(el=>el.textContent=a.features[Number(el.dataset.so41Benefit)]);const track=document.getElementById('homeTrack');if(track&&track.closest('.so41-home')){track.placeholder=a.trackPlaceholder;track.setAttribute('aria-label',a.trackPlaceholder)}
  // Translate common form/navigation labels without rewriting application data or input values.
  const dictionary={
@@ -12675,22 +12675,76 @@ if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',init,{once:tru
 
 <style id="so113-proof-scanner">.so111-id-note{display:none!important}.so113-scan-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.so113-scan-bar button{min-height:44px}.so113-scan-bar progress{width:100%;height:10px}.so113-scan-bar [hidden]{display:none!important}</style>
 
-<style id="so116-training-nav-style">
-body header.top #soumikMainNav.nav > button#so115-training-nav {
- display:inline-flex!important;align-items:center!important;gap:7px!important;
- color:#fff!important;background:#c90019!important;border:1px solid #c90019!important;
- border-radius:11px!important;font-weight:800!important;white-space:nowrap!important;
- box-shadow:0 3px 9px #c9001926!important;
+
+<style id="so117-compact-header">
+/* Desktop: full brand, eleven compact icon-first actions, no horizontal scrolling. */
+#so117-header.top{background:#fff!important;border-bottom:1px solid #e2eaf6!important;box-shadow:0 3px 12px #152f6110!important}
+#so117-header .topinner{box-sizing:border-box!important;width:100%!important;max-width:1610px!important;height:auto!important;min-height:74px!important;display:flex!important;align-items:center!important;justify-content:space-between!important;flex-wrap:nowrap!important;gap:clamp(9px,1.2vw,22px)!important;padding:9px clamp(12px,1.6vw,25px)!important;margin:0 auto!important;overflow:visible!important}
+#so117-header .brand{display:flex!important;align-items:center!important;gap:9px!important;flex:0 0 auto!important;max-width:none!important;min-width:0!important;width:auto!important;padding:0 13px 0 0!important;margin:0!important;border:0!important;border-right:1px solid #e4ebf5!important;white-space:nowrap!important}
+#so117-header .brand>div{min-width:0!important;overflow:visible!important}
+#so117-header .brand img{width:46px!important;height:46px!important;flex:0 0 46px!important;object-fit:contain!important}
+#so117-header .brand strong{display:block!important;white-space:nowrap!important;color:#082d76!important;font-size:clamp(15px,1.32vw,21px)!important;line-height:1.18!important;font-weight:850!important;letter-spacing:-.35px!important}
+#so117-header .brand strong em{color:#ed291b!important;font-style:normal!important}
+#so117-header .brand small{display:block!important;color:#64758c!important;white-space:normal!important;line-height:1.3!important;font-size:11px!important;margin-top:4px!important}
+#so117-header #soumikMenuToggle,#so117-header .so112-lang{display:none!important}
+#so117-header #soumikMainNav.nav{display:grid!important;grid-template-columns:.72fr .85fr .85fr 1.1fr 1.15fr 1.18fr .82fr .65fr .8fr .92fr 1.05fr!important;align-items:stretch!important;justify-content:stretch!important;flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:none!important;gap:2px!important;padding:0!important;margin:0!important;border:0!important;box-shadow:none!important;border-radius:0!important;background:transparent!important;overflow:visible!important}
+#so117-header #soumikMainNav.nav>button,#so117-header #soumikMainNav.nav>.soumik-language-control{
+ box-sizing:border-box!important;position:relative!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:5px!important;min-width:0!important;max-width:none!important;width:100%!important;height:auto!important;min-height:54px!important;margin:0!important;padding:5px 2px!important;border:1px solid transparent!important;border-radius:8px!important;background:transparent!important;box-shadow:none!important;color:#102e60!important;font-family:inherit!important;font-size:clamp(10px,.78vw,12px)!important;line-height:1.15!important;font-weight:700!important;letter-spacing:0!important;text-align:center!important;white-space:normal!important;overflow-wrap:normal!important;transform:none!important;overflow:visible!important;cursor:pointer;
 }
-body header.top #soumikMainNav.nav > button#so115-training-nav:hover,
-body header.top #soumikMainNav.nav > button#so115-training-nav:focus-visible {
- background:#a80015!important;border-color:#a80015!important;color:white!important;
+#so117-header #soumikMainNav.nav>button::before,#so117-header #soumikMainNav.nav>.soumik-language-control::before{content:""!important;display:block!important;width:22px!important;height:22px!important;flex:0 0 22px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:var(--so117-icon) center/contain no-repeat!important;position:static!important}
+#so117-header #soumikMainNav.nav>button::after{content:none!important}
+#so117-header #soumikMainNav.nav>button:hover,#so117-header #soumikMainNav.nav>.soumik-language-control:hover{background:#f1f6fd!important;border-color:#e2ebf9!important;transform:none!important}
+#so117-header #soumikMainNav.nav>button:focus-visible,#so117-header #soumikMainNav.nav>.soumik-language-control:focus-within{outline:2px solid #72a9fb!important;outline-offset:1px!important}
+#so117-header #soumikMainNav.nav>button.soumik-nav-active,#so117-header #soumikMainNav.nav>button[aria-current="page"],body.so44-home-active #so117-header #soumikMainNav.nav>button[data-so116-nav="0"]{background:#edf4ff!important;color:#0955df!important;border-color:#e0eaff!important}
+#so117-header #soumikMainNav.nav>button#so115-training-nav{color:#e60016!important}
+#so117-header #soumikMainNav.nav>button#ownerTop{color:#6522d8!important}
+#so117-header #soumikMainNav.nav>.soumik-language-control{gap:4px!important;padding:5px 2px!important;cursor:default!important}
+#so117-header #soumikMainNav .soumik-language-icon{display:none!important}
+#so117-header #soumikMainNav .soumik-language-chevron{display:none!important}
+#so117-header #soumikMainNav .soumik-language-control select#lang{display:block!important;appearance:none!important;-webkit-appearance:none!important;width:auto!important;max-width:100%!important;min-width:0!important;height:19px!important;min-height:0!important;line-height:1.15!important;margin:0!important;padding:0 13px 0 0!important;border:0!important;background:transparent var(--so117-caret) right center/10px 10px no-repeat!important;box-shadow:none!important;border-radius:0!important;font-family:inherit!important;font-size:inherit!important;font-weight:700!important;color:#102e60!important;cursor:pointer;text-overflow:ellipsis!important}
+#so117-header #soumikMainNav .soumik-language-control select#lang:focus-visible{outline:2px solid #72a9fb!important;outline-offset:2px!important}
+@media(min-width:1180px) and (max-width:1370px){
+ #so117-header .brand{padding-right:8px!important;gap:6px!important}
+ #so117-header .brand img{width:39px!important;height:39px!important;flex-basis:39px!important}
+ #so117-header #soumikMainNav.nav{gap:0!important}
 }
-body header.top #soumikMainNav.nav > button#so115-training-nav::before {
- content:""!important;display:inline-block!important;width:22px;height:15px;flex:0 0 22px;
- border-radius:4px;background:#fff!important;margin:0!important;
+@media(max-width:1179px){
+ #so117-header .topinner{flex-wrap:wrap!important;padding:9px 12px!important;gap:8px!important;min-height:0!important}
+ #so117-header .brand{flex:1 1 0!important;border:0!important;padding:0!important;gap:8px!important}
+ #so117-header .brand img{width:42px!important;height:42px!important;flex-basis:42px!important}
+ #so117-header .brand strong{font-size:clamp(15px,4vw,20px)!important;letter-spacing:-.45px!important}
+ #so117-header #soumikMenuToggle{display:inline-flex!important;flex:0 0 44px!important;width:44px!important;height:44px!important;min-height:44px!important;align-items:center!important;justify-content:center!important;padding:0!important;margin:0!important;background:#fff!important;color:#123e80!important;border:1px solid #e0e9f5!important;border-radius:8px!important;box-shadow:none!important;font-size:23px!important;line-height:1!important}
+ #so117-header #soumikMenuToggle span{display:none!important}
+ #so117-header #soumikMainNav.nav{display:none!important;flex:1 0 100%!important;width:100%!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:1px!important;background:#e4ebf4!important;border:1px solid #e4ebf4!important;border-radius:10px!important;overflow:hidden!important;padding:0!important;margin:2px 0 0!important}
+ #so117-header #soumikMainNav.nav.soumik-menu-open{display:grid!important}
+ #so117-header #soumikMainNav.nav>button,#so117-header #soumikMainNav.nav>.soumik-language-control{background:white!important;border:0!important;border-radius:0!important;height:68px!important;min-height:68px!important;font-size:clamp(10px,2.8vw,13px)!important;padding:6px 3px!important;gap:5px!important}
+ #so117-header #soumikMainNav.nav>button:hover{background:#f0f6ff!important}
+ #so117-header #soumikMainNav.nav>button.soumik-nav-active,#so117-header #soumikMainNav.nav>button[aria-current="page"],body.so44-home-active #so117-header #soumikMainNav.nav>button[data-so116-nav="0"]{background:#f5f9ff!important}
+ #so117-header #soumikMainNav.nav>button::before,#so117-header #soumikMainNav.nav>.soumik-language-control::before{width:24px!important;height:24px!important;flex-basis:24px!important}
 }
-body header.top #soumikMainNav.nav > button#so115-training-nav::before {
- background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 17'%3E%3Crect width='24' height='17' rx='4' fill='white'/%3E%3Cpath d='M10 4.5 16 8.5 10 12.5Z' fill='%23c90019'/%3E%3C/svg%3E") center/contain no-repeat!important;
+@media(max-width:350px){
+ #so117-header .topinner{padding:8px!important}
+ #so117-header .brand img{width:36px!important;height:36px!important;flex-basis:36px!important}
+ #so117-header .brand strong{font-size:14px!important}
 }
+@media print{#so117-header{display:none!important}}
+#so117-header #soumikMainNav > [data-so116-nav="0"]{--so117-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23125be6%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m3%2010%209-7%209%207v10h-6v-7H9v7H3z%22%2F%3E%3C%2Fsvg%3E");}
+#so117-header #soumikMainNav > [data-so116-nav="1"]{--so117-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23153f87%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%227%22%20height%3D%227%22%20rx%3D%221%22%2F%3E%3Crect%20x%3D%2214%22%20y%3D%223%22%20width%3D%227%22%20height%3D%227%22%20rx%3D%221%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%2214%22%20width%3D%227%22%20height%3D%227%22%20rx%3D%221%22%2F%3E%3Crect%20x%3D%2214%22%20y%3D%2214%22%20width%3D%227%22%20height%3D%227%22%20rx%3D%221%22%2F%3E%3C%2Fsvg%3E");}
+#so117-header #soumikMainNav > [data-so116-nav="2"]{--so117-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%231357a8%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2210.5%22%20cy%3D%2210.5%22%20r%3D%227%22%2F%3E%3Cpath%20d%3D%22m16%2016%205%205%22%2F%3E%3C%2Fsvg%3E");}
+#so117-header #soumikMainNav > #so115-download-nav{--so117-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%230755aa%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%203v13m-5-5%205%205%205-5M3%2016v5h18v-5%22%2F%3E%3C%2Fsvg%3E");}
+#so117-header #soumikMainNav > #so115-training-nav{--so117-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23f00019%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%221%22%20y%3D%224%22%20width%3D%2222%22%20height%3D%2216%22%20rx%3D%225%22%20fill%3D%22%23f00019%22%20stroke%3D%22none%22%2F%3E%3Cpath%20d%3D%22m10%208%206%204-6%204z%22%20fill%3D%22white%22%20stroke%3D%22none%22%2F%3E%3C%2Fsvg%3E");}
+#so117-header #soumikMainNav > [data-so116-nav="3"]{--so117-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%231552a4%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%202h9l5%205v15H5zM14%202v6h5M8%2012h8M8%2016h8%22%2F%3E%3C%2Fsvg%3E");}
+#so117-header #soumikMainNav > [data-so116-nav="4"]{--so117-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%231454a4%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%2013v-2a9%209%200%200%201%2018%200v2M3%2013h3v6H3zM18%2013h3v6h-3zM18%2019c0%202-3%203-6%203%22%2F%3E%3C%2Fsvg%3E");}
+#so117-header #soumikMainNav > [data-so116-nav="5"]{--so117-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%231454a4%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22M9.1%209a3%203%200%200%201%206%20.5c0%202-3%202.4-3%204M12%2017h.01%22%2F%3E%3C%2Fsvg%3E");}
+#so117-header #soumikMainNav > [data-so116-nav="6"]{--so117-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23f6b91d%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m12%202%203%206.4%207%20.9-5%205%201.2%207-6.2-3.4-6.2%203.4%201.2-7-5-5%207-.9z%22%20fill%3D%22%23f6b91d%22%20stroke%3D%22%23e4a014%22%20stroke-width%3D%220.7%22%2F%3E%3C%2Fsvg%3E");}
+#so117-header #soumikMainNav > [data-so116-nav="7"]{--so117-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%236624db%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%227%22%20r%3D%224%22%2F%3E%3Cpath%20d%3D%22M4%2021v-3a8%208%200%200%201%2016%200v3z%22%2F%3E%3C%2Fsvg%3E");}
+#so117-header #soumikMainNav > .soumik-language-control{--so117-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%231454a4%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cellipse%20cx%3D%2212%22%20cy%3D%2212%22%20rx%3D%224%22%20ry%3D%229%22%2F%3E%3Cpath%20d%3D%22M3%2012h18M5%207h14M5%2017h14%22%2F%3E%3C%2Fsvg%3E");}
+#so117-header #soumikMainNav{--so117-caret:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%20stroke%3D%22%23173e80%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22m2%204%204%204%204-4%22%2F%3E%3C%2Fsvg%3E");}
 </style>
+
+<script id="so117-header-init">
+(function(){
+ const init=()=>{const toggle=document.getElementById('soumikMenuToggle');if(!toggle)return;toggle.setAttribute('aria-label','Navigation menu');if(window.matchMedia('(max-width:1179px)').matches)window.soumikToggleMobileMenu?.(true);};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+</script>
