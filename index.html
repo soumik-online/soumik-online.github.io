@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-so-build="V100.9">
+<html lang="en" data-so-build="V100.12">
  <head>
   <!-- V99: refund proof archive, local OCR and PAN / EPIC format checks. -->
   <!-- V97: remove a sensitive refund token from the visible URL before other scripts run. -->
@@ -2342,7 +2342,7 @@ if(adm)return `<div class="soumik-owner-application-list">${arr.length?arr.map(a
 const id=encodeURIComponent(a.id),status=String(a.status||'Submitted'),payment=String(a.paymentStatus||'PENDING');
 const paid=payment==='PAID'||payment==='CASH_CONFIRMED';
 if(window.so72OwnerTestComplete?.(a))return window.so72TestCard(a);
-if(so67Cancelled(a))return `<article class="soumik-owner-app-card"><div><strong>${esc(a.id)}</strong><p>${esc(a.fullName||'—')} · Cancelled — Locked</p></div><div class="actions"><button class="btn mini outline" onclick="so96OpenOwnerRefund(decodeURIComponent('${id}'))">↩ Refund</button><button class="btn mini red" onclick="so52DeleteConfirm(decodeURIComponent('${id}'))">🗑 Delete</button></div></article>`;
+if(so67Cancelled(a))return `<article class="soumik-owner-app-card so111-owner-cancelled"><div class="soumik-owner-app-info"><div class="soumik-owner-app-fields"><div><small>TRACKING ID</small><strong>${esc(a.id)}</strong></div><div><small>APPLICANT</small><b>${esc(a.fullName||'—')}</b></div><div><small>SERVICE</small><b>${esc(SERVICES[a.type]?.name||a.type||'—')}</b></div><div><small>STATUS</small><span class="pill">Cancelled</span></div></div><div class="so111-owner-summary" data-so111-owner="${esc(a.id)}">Loading refund status…</div></div><div class="actions"><button class="btn mini outline" onclick="so96OpenOwnerRefund(decodeURIComponent('${id}'))">↩ Refund</button><button class="btn mini outline" onclick="so111OwnerContact(decodeURIComponent('${id}'),'whatsapp')">WhatsApp</button><button class="btn mini outline" onclick="so111OwnerContact(decodeURIComponent('${id}'),'email')">Email</button><button class="btn mini red" onclick="so52DeleteConfirm(decodeURIComponent('${id}'))">🗑 Delete</button></div></article>`;
 return `<article class="soumik-owner-app-card"><div class="soumik-owner-app-info"><div class="soumik-owner-app-fields"><div><small>TRACKING ID</small><strong class="soumik-owner-track">${esc(a.id)}</strong><button class="btn mini outline" type="button" onclick="so60CopyTracking(decodeURIComponent('${id}'),this)">📋 Copy ID</button></div><div><small>SERVICE</small><b>${esc(SERVICES[a.type]?.name||a.type||'—')}</b></div><div><small>APPLICANT</small><b>${esc(a.fullName||'—')}</b></div><div><small>DATE</small><b>${esc(String(a.date||'').slice(0,10)||'—')}</b></div><div><small>STATUS</small><span class="pill ${esc(status.replace(/ /g,'-'))}">${esc(status)}</span></div></div><button type="button" class="btn mini so64-app-message" onclick="soumikOpenReferenceEditor(decodeURIComponent('${id}'))">🔔 Write Message / Notification</button> ${String(a.addressVerification||'').startsWith('MANUAL_REVIEW_REQUIRED:')?'<p class="so108-address-review" role="status">⚠ Address: manual verification required before processing</p>':''}<p class="soumik-owner-payline">${payment.startsWith('CASH')?'💵 Cash Payment':'💳 Online Payment'} — ${esc(payment)}</p><div class="soumik-owner-receiptbox"><b>PAYMENT RECEIPT</b><div class="soumik-owner-action-grid"><button class="btn green mini" onclick="openReceipt(decodeURIComponent('${id}'))">📄 Receipt / PDF</button><button class="btn mini" onclick="soumikOwnerPaymentShare('${id}','email')">✉️ Email Receipt Details</button><button class="btn outline mini" onclick="soumikOwnerPaymentShare('${id}','whatsapp')">🟢 WhatsApp Receipt Details</button><button class="btn outline mini" onclick="openReceipt(decodeURIComponent('${id}'))">📤 View / Share PDF</button><button class="btn green mini so60-wa-pdf" type="button" onclick="so60ShareReceiptWhatsApp(decodeURIComponent('${id}'))">📎 Share PDF via WhatsApp</button></div></div></div><div class="soumik-owner-app-actions"><button class="btn mini" onclick="openReceipt(decodeURIComponent('${id}'))">📄 View / PDF</button><button class="btn mini outline" onclick="soumikShareUpdate(decodeURIComponent('${id}'),'whatsapp')">🟢 WhatsApp Status</button><button class="btn mini so60-wa-pdf" type="button" onclick="so60ShareReceiptWhatsApp(decodeURIComponent('${id}'))">📎 Share Paid PDF</button><button class="btn mini outline" onclick="soumikShareUpdate(decodeURIComponent('${id}'),'email')">✉️ Email Status</button><label class="soumik-owner-status-label">⚙ Update status<select id="status_${esc(a.id)}" onchange="soumikInstantStatus(this,decodeURIComponent('${id}'))" aria-label="Update application status for ${esc(a.id)}">${ADMIN_STATUSES.map(st=>`<option value="${esc(st)}" ${status===st?'selected':''} ${st==='Payment Pending'&&paid?'disabled':''}>${statusIcon(st)} ${esc(st)}${st==='Payment Pending'&&paid?' — payment already confirmed':''}</option>`).join('')}</select></label><span class="soumik-status-save-hint">✓ Selecting a status saves automatically</span><button class="btn mini outline" onclick="soumikShowHistory(decodeURIComponent('${id}'))">🕒 Timeline</button><button class="btn mini outline" onclick="soumikOwnerEditApplication(decodeURIComponent('${id}'))">✏️ Edit</button><button class="btn mini outline" onclick="soumikShowPayment(decodeURIComponent('${id}'))">💳 Payment</button><button class="btn mini so52-delete-action" onclick="so52DeleteConfirm(decodeURIComponent('${id}'))">🗑 Delete</button><button class="btn mini" onclick="soumikOpenReferenceEditor(decodeURIComponent('${id}'))">📨 Reference / Message</button><details class="soumik-owner-more"><summary>📂 More Actions</summary><button class="btn mini outline" onclick="adminPdfSlots(decodeURIComponent('${id}'))">📄 3 PDFs</button><button class="btn mini outline" onclick="soumikShowPayment(decodeURIComponent('${id}'))">💳 View Payment</button><button class="btn mini outline" onclick="so60CopyTracking(decodeURIComponent('${id}'),this)">📋 Copy Tracking ID</button><button class="btn mini outline" onclick="window.print()">🖨 Print / Save PDF</button></details></div></article>`;
 }).join(''):'<div class="panel">No applications found for the selected filter.</div>'}</div>`;
 return (function originalCustomerTable(){
@@ -6099,6 +6099,7 @@ function render(r){
  requiredDocs=(Array.isArray(r.objection_docs)?r.objection_docs:Array.isArray(r.objectionDocs)?r.objectionDocs:[]).filter(v=>typeof v==='string').slice(0,10);
  const objection=status.toLowerCase()==='objection';
  const el=document.getElementById('trackResults');if(!el)return;
+ if(/^(cancelled|canceled)$/i.test(status.trim())){pdfAvailableSlots=[];requiredDocs=[];uploadToken='';window.so111CancelledTracking(el,id,r);return;}
  el.innerHTML='<section class="soumik-track-card"><h3>📋 '+esc(trackT('result'))+'</h3><div class="soumik-track-grid"><div class="soumik-track-item"><small>'+esc(trackT('tracking'))+'</small><strong>'+esc(id)+'</strong></div><div class="soumik-track-item"><small>'+esc(trackT('status'))+'</small><strong>'+esc(trackStatus(status))+'</strong></div><div class="soumik-track-item"><small>'+esc(trackT('payment'))+'</small><strong>'+esc(trackStatus(payment))+'</strong></div><div class="soumik-track-item"><small>'+esc(trackT('updated'))+'</small><strong>'+esc(eventDate(r.updated_at||r.created_at||history.at(-1)?.at))+'</strong></div></div>'+soumikPdfTrackingSection(r)+'<h3>📍 '+esc(trackT('history'))+'</h3><div class="soumik-track-history">'+(history.length?history.map(h=>'<article><strong>'+esc(trackStatus(h.status))+'</strong><small>'+esc(eventDate(h.at))+'</small></article>').join(''):'<p>'+esc(trackT('empty'))+'</p>')+'</div>'+(objection?'<section class="soumik-objection-panel"><h3>⚠️ '+esc(trackT('objection'))+'</h3><p>'+esc(note||trackT('objectionDesc'))+'</p><p>🔐 '+esc(trackT('correctionIntro'))+'</p><button type="button" class="btn" onclick="soumikRequestObjectionOtp()">📧 '+esc(trackT('send'))+'</button><div id="soumikOtpArea" hidden><div id="soumikOtpFeedback" role="status" aria-live="polite"></div></div><div id="soumikOtpSendFeedback" role="status" aria-live="polite"></div></section>':'')+'</section>';
  if(r._so72StatusUnavailable){const p=document.createElement('p');p.className='notice';p.textContent='Payment verification is temporarily unavailable. Search again before making a payment.';el.querySelector('.soumik-track-grid')?.insertAdjacentElement('afterend',p);}
  if(so68TrackingCanResume(r)){const b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Continue to Payment Options →';b.onclick=()=>window.so68ResumePayment?.(id);el.querySelector('.soumik-track-grid')?.insertAdjacentElement('afterend',b);}
@@ -11833,6 +11834,7 @@ W.so96CustomerRefund=async function(id,initialToken='',initialMethod=''){
   body.replaceChildren(txt('div','Verifying refund link…','so96-refund-alert'));
   try{const data=await api('customer_get',{tracking_id:id,token});if(!body.isConnected)return;const r=data.refund;if(refundRef(r)!==id||!amountValid(r.amount_paise))throw Error('Refund information unavailable.');
    body.replaceChildren(refundOverview(r));
+   if(r.applicant_name){const c=card('Application details');c.append(meta([['Applicant',r.applicant_name],['Service',window.so111ServiceLabel(r.application_service)],['Tracking ID',id]]));body.append(c);}
    if(r.status!=='DETAILS_REQUESTED'){body.append(txt('div',r.status==='REFUNDED'?'Your refund has been recorded as completed.':r.status==='PROCESSING'?'Your refund is being processed.':'Your refund details have been received.','so96-refund-alert success'));return;}
    const form=card('Choose how to receive your refund'),name=inputField('Account holder name','text','Enter account holder name'),upi=inputField('UPI ID','text','username@bank'),file=inputField('Upload UPI QR code','file'),msg=txt('p','','so96-refund-alert');msg.hidden=true;
    name.i.maxLength=100;upi.i.maxLength=165;upi.i.autocomplete='off';upi.i.spellcheck=false;file.i.accept='image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp';
@@ -11868,6 +11870,102 @@ if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once
 
 <style id="so94-ui">.so94-mark{display:inline-grid;place-items:center;position:absolute;right:10px;top:50%;transform:translateY(-50%);width:20px;height:20px;border-radius:50%;font-size:14px;font-weight:900;pointer-events:none}.so94-mark[data-valid="yes"]{color:#087b49;background:#dcfce7}.so94-mark[data-valid="no"]{color:#b42318;background:#fee4e2}.so94-input-wrap{position:relative;display:block;width:100%;min-width:0}.so94-input-wrap input{padding-right:38px!important}.so63-aadhaar-feedback[data-state="available"]{display:none!important}.soumik-notice{border-radius:16px!important;box-shadow:0 12px 36px #071b5733!important}.manual-decision{border-top:5px solid #1465f6!important}</style>
 <script id="so94-validation">(()=>{'use strict';const ids=new Set(['fullName','fatherName','motherName','mobile','oldMobile','newMobile','contactNumber','phone','email','newEmail','emailId','email_id','panNumber','existingPan','oldPan','voterNumber','epicNumber','aadhaarNumber']);function valid(e){const v=e.value.trim(),id=e.id;if(!v)return null;if(id==='aadhaarNumber'){const st=e.closest('label')?.querySelector('.so63-aadhaar-feedback')?.dataset.state;return st==='available'?true:st==='invalid'||st==='blocked'?false:null}if(/mobile|phone|contactNumber/i.test(id))return /^[6-9]\d{9}$/.test(v);if(/email/i.test(id))return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);if(/pan|voter|epic/i.test(id))return window.so95IdentityValid(id,v);if(/^pin/i.test(id))return /^[1-9]\d{5}$/.test(v);return v.length>=2&&/\p{L}/u.test(v)&&!/[0-9]/.test(v)}function paint(e){let m=e.parentElement.querySelector('.so94-mark');if(!m)return;const v=valid(e);m.hidden=v===null;m.dataset.valid=v?'yes':'no';m.textContent=v===null?'':v?'✓':'×';m.title=v?(/pan|voter|epic/i.test(e.id)?'Correct number format only — not government identity verification':'Valid input'):'Check input';m.setAttribute('aria-label',m.title);if(/pan|voter|epic/i.test(e.id)){const hint=e.parentElement.parentElement.querySelector('.so95-id-hint');if(hint){hint.textContent=v===false?window.so95IdentityMessage(e.id):'';hint.hidden=v!==false;hint.dataset.valid=v===null?'':v?'yes':'no';}if(v===false)e.setAttribute('aria-invalid','true');else e.removeAttribute('aria-invalid');}}function scan(){for(const e of document.querySelectorAll('#app .formgrid input')){if(!ids.has(e.id)||e.dataset.so94Bound)continue;e.dataset.so94Bound='1';if(e.id==='aadhaarNumber'){const label=e.parentElement;const m=document.createElement('span');m.className='so94-mark';m.style.top='auto';m.style.bottom='18px';m.style.transform='none';label.style.position='relative';label.append(m);e.style.paddingRight='38px';const info=label.querySelector('.so63-aadhaar-feedback');if(info)new MutationObserver(()=>paint(e)).observe(info,{attributes:true,childList:true,subtree:true});}else{const w=document.createElement('span');w.className='so94-input-wrap';e.before(w);w.append(e);const m=document.createElement('span');m.className='so94-mark';w.append(m);}if(/pan|voter|epic/i.test(e.id)){e.autocomplete='off';e.spellcheck=false;e.setAttribute('autocapitalize','characters');const hint=document.createElement('small');hint.className='so95-id-hint';hint.id='so95-hint-'+e.id;e.parentElement.after(hint);e.setAttribute('aria-describedby',hint.id);e.inputMode='text';e.maxLength=10;e.autocorrect='off';e.pattern=/pan/i.test(e.id)?'[A-Z]{5}[0-9]{4}[A-Z]':'[A-Z]{3}[0-9]{7}';e.addEventListener('input',()=>{e.value=e.value.toUpperCase();e.setCustomValidity('')});}e.addEventListener('input',()=>paint(e));e.addEventListener('blur',()=>paint(e));paint(e)}}new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});scan();})();</script>
+<style id="so111-cancelled-style">
+.so111-cancelled{max-width:880px;margin:15px auto;border:1px solid #d6e3f0;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 10px 26px #16395c0d;color:#193550}
+.so111-head{padding:20px 24px;background:linear-gradient(135deg,#133456,#235681);color:#fff}.so111-head h3{margin:0 0 8px;color:inherit}.so111-head p{margin:0;color:#e5f0ff;font-size:14px}
+.so111-detail{padding:20px}.so111-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.so111-item{padding:12px 15px;background:#f6f9fc;border:1px solid #dce5ee;border-radius:12px;overflow-wrap:anywhere}.so111-item small{display:block;color:#546980;font-size:12px;font-weight:650;margin-bottom:5px}.so111-item strong{font-size:15px;font-weight:750}
+.so111-refund{border-top:1px solid #dce5ee;margin-top:18px;padding-top:16px}.so111-refund h4{margin:0 0 12px}.so111-count{padding:12px 15px;border-radius:12px;background:#fff5df;color:#775015;margin:12px 0;font-weight:700}.so111-count[data-state=done]{background:#e8f7ee;color:#10613d}.so111-count[data-state=late]{background:#fff0ee;color:#a6382b}.so111-contact{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.so111-contact a,.so111-contact button{text-decoration:none}.so111-owner-summary{font-size:13px;color:#31587a;margin:10px 0;line-height:1.6}.so111-id-note{display:block;font-size:12px;line-height:1.45;color:#5c6e83;margin-top:5px;font-weight:500}.so111-id-note a{color:#075ca9;text-decoration:underline}.so111-id-note[data-warn=true]{color:#99610c}
+@media(max-width:560px){.so111-grid{grid-template-columns:1fr}.so111-head,.so111-detail{padding:15px}}
+</style>
+<script id="so111-cancelled-tracking">
+(()=>{
+'use strict';
+const W=window,D=document;
+const serviceLabels={pan:'PAN Card Application',pancorrection:'PAN Card Correction & Update',pancontact:'PAN Linked Mobile Number / Email Update',voter:'Voter Card Application',votercorrection:'Voter Card Correction',votermobile:'Voter Card Mobile Number Update',pvc:'Aadhaar PVC Order',download:'PAN Download Request',voterdownload:'Voter Card Download'};
+W.so111ServiceLabel=k=>serviceLabels[k]||'Digital Service Application';
+const statusLabels={DETAILS_REQUESTED:'Awaiting refund details',DETAILS_RECEIVED:'Refund details received',SCHEDULED:'Refund scheduled',PROCESSING:'Refund processing',REFUNDED:'Refunded',NO_REFUND_RECORD:'No refund schedule recorded'};
+const label=v=>statusLabels[v]||'Refund status unavailable';
+const fmt=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(+d)?'—':d.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'})+' IST'};
+const remaining=r=>{if(!r||r.refund_status==='REFUNDED'||!r.due_at||!Number.isFinite(Date.parse(r.due_at)))return null;
+ const serverTime=Date.parse(r.server_now);if(!Number.isFinite(serverTime))return null;
+ // Advance the trusted time by monotonic elapsed time, not the user's device date.
+ const now=serverTime+Math.max(0,performance.now()-(r._receivedAt??performance.now()));
+ const delta=Date.parse(r.due_at)-now;
+ return {days:Math.max(0,Math.ceil(delta/86400000)),overdue:delta<0};
+};
+W.so111Remaining=remaining;
+function countText(r){const x=remaining(r);return r?.refund_status==='REFUNDED'?'Refund recorded as completed. Please check your bank account.':!x?'Refund deadline has not been recorded yet.':x.overdue?'Refund deadline passed — please contact support.':x.days===0?'Refund due today':x.days+' day'+(x.days===1?'':'s')+' remaining';}
+const el=(tag,text='',className='')=>{const e=D.createElement(tag);e.textContent=String(text??'');if(className)e.className=className;return e};
+const item=(grid,k,v)=>{const e=el('div','','so111-item');e.append(el('small',k),el('strong',v));grid.append(e);};
+const link=(label,url,klass)=>{const a=el('a',label,klass||'btn outline');a.href=url;if(url.startsWith('https:')){a.target='_blank';a.rel='noopener noreferrer'}return a};
+async function get(id){const db=W.soumikSupabase;if(!db)throw Error('Tracking unavailable');const {data,error}=await db.rpc('so111_cancelled_tracking',{p_tracking_id:id});if(error||!data||data.tracking_id!==id||data.application_status!=='Cancelled')throw Error('Refund status unavailable');return {...data,_receivedAt:performance.now()};}
+function contactLinks(id,host){const message='Hello SOUMIK ONLINE, I need assistance with my cancelled application and refund. Tracking ID: '+id;host.append(link('WhatsApp Support','https://wa.me/919593106177?text='+encodeURIComponent(message),'btn green'),link('Email Support','mailto:tutotisonlines@gmail.com?subject='+encodeURIComponent('Refund support — '+id)+'&body='+encodeURIComponent(message),'btn outline'));}
+W.so111CancelledTracking=(host,id,base)=>{
+ const card=el('section','','so111-cancelled'),head=el('div','','so111-head'),body=el('div','','so111-detail'),grid=el('div','','so111-grid'),refund=el('section','','so111-refund'),contact=el('div','','so111-contact');
+ head.append(el('h3','Application Cancelled'),el('p','This application is closed. Check your refund progress below.'));
+ card.append(head,body);body.append(grid,refund,contact);host.replaceChildren(card);
+ contactLinks(id,contact);
+ let busy=false,record=null,stale=false;
+ function render(){
+  grid.replaceChildren();item(grid,'Tracking ID',id);item(grid,'Application status','Cancelled');item(grid,'Applicant',record?.applicant_masked||'—');item(grid,'Service',record?W.so111ServiceLabel(record.service):'—');
+  refund.replaceChildren(el('h4','Refund status'));
+  const g=el('div','','so111-grid');
+  if(!record){refund.append(el('p',stale?'Refund status could not be loaded. Retry or contact support.':'Checking refund status…'));return}
+  item(g,'Current refund status',label(record.refund_status));item(g,'Refund requested',fmt(record.requested_at));item(g,'Processing started',fmt(record.started_at));item(g,'Expected refund deadline',fmt(record.due_at));
+  if(record.refund_status==='REFUNDED')item(g,'Refund completed',fmt(record.paid_at));
+  refund.append(g);
+  const c=el('p',countText(record),'so111-count');c.dataset.state=record.refund_status==='REFUNDED'?'done':remaining(record)?.overdue?'late':'pending';refund.append(c);
+  refund.append(el('p',stale?'Unable to refresh. Showing the last confirmed status.':'Last checked: '+fmt(record.server_now),'tiny muted'));
+  if(record.refund_status==='NO_REFUND_RECORD')refund.append(el('p','Cancellation alone does not issue a refund. If payment was made, contact support to arrange a refund.','tiny muted'));
+  else{let a=el('button',record.refund_status==='REFUNDED'?'View secure refund details':'Open secure refund details','btn outline');a.type='button';a.onclick=()=>W.so96CustomerRefund?.(id);refund.append(a);refund.append(el('p','Full applicant name and private refund details are available after verifying the registered email.','tiny muted'));}
+ }
+ async function refresh(){if(busy||!card.isConnected)return;busy=true;try{const r=await get(id);if(!card.isConnected)return;record=r;stale=false;}catch{stale=true;}finally{busy=false;if(card.isConnected)render();}}
+ const button=el('button','Refresh Status','btn outline');button.type='button';button.onclick=refresh;contact.append(button);
+ render();refresh();
+ // Only poll while this exact card remains on screen. Re-searching/navigating stops it.
+ const timer=setInterval(()=>{if(!card.isConnected){clearInterval(timer);return}if(D.visibilityState==='visible')refresh()},60000);
+};
+W.so111OwnerContact=(id,channel)=>{
+ if(typeof admin==='undefined'||!admin)return;
+ const a=state.applications.find(x=>String(x.id)===String(id));if(!a||!so67Cancelled(a))return;
+ const message='SOUMIK ONLINE — Your application has been cancelled. Tracking ID: '+id+'. Please check the Tracking page for the latest refund status.';
+ if(channel==='whatsapp'){const phone=String(a.mobile||a.newMobile||a.phone||'').replace(/\D/g,'');const n=/^[6-9]\d{9}$/.test(phone)?'91'+phone:/^91[6-9]\d{9}$/.test(phone)?phone:'';if(!n)return W.soumikNotify?.('Registered mobile number unavailable','info');W.open('https://wa.me/'+n+'?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');}
+ else{const mail=String(a.email||a.emailId||a.email_id||a.newEmail||'').trim();if(!/^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(mail))return W.soumikNotify?.('Registered email unavailable','info');location.href='mailto:'+encodeURIComponent(mail)+'?subject='+encodeURIComponent('Application Cancelled — '+id)+'&body='+encodeURIComponent(message);}
+};
+async function ownerSummary(node){if(node.dataset.so111Loaded==='1')return;node.dataset.so111Loaded='1';try{const r=await get(node.dataset.so111Owner);if(node.isConnected)node.textContent=label(r.refund_status)+(r.due_at?' • Deadline: '+fmt(r.due_at):'')+' • '+countText(r);}catch{if(node.isConnected)node.textContent='Refund summary unavailable — open Refund Management.'}}
+function scanOwner(){if(typeof admin==='undefined'||!admin)return;for(const n of D.querySelectorAll('[data-so111-owner]:not([data-so111-loaded])'))ownerSummary(n);}
+new MutationObserver(scanOwner).observe(D.body,{subtree:true,childList:true});scanOwner();
+})();
+</script>
+<script id="so111-identity-notice">
+(()=>{
+'use strict';
+const D=document,PAN=new Set(['oldPan','panNumber','existingPan']),EPIC=new Set(['voterNumber','epicNumber']),AAD=new Set(['aadhaarNumber']);
+function update(field){
+ const id=field.id,pan=PAN.has(id),epic=EPIC.has(id),aad=AAD.has(id);
+ if(!pan&&!epic&&!aad)return;
+ const wrap=field.closest('label');if(!wrap)return;
+ let node=wrap.querySelector('.so111-id-note');
+ if(!node){node=D.createElement('small');node.className='so111-id-note';wrap.append(node);}
+ const v=field.value.trim().toUpperCase(),name=D.getElementById('fullName')?.value.trim()||'';
+ let hint='',warn=false,url='',title='';
+ if(pan){url='https://www.incometax.gov.in/iec/foportal/help/how-to-verify-pan';title='Official PAN name verification';
+  if(/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(v)){
+   hint='PAN format matches. ';
+   const parts=name.split(/\s+/);
+   if(v[3]==='P'&&parts.length>=2&&/^[A-Za-z]/.test(parts.at(-1))){const match=v[4]===parts.at(-1)[0].toUpperCase();hint+=match?'Surname initial matches. ':'Surname initial may not match; check the name on the PAN. ';warn=!match;}
+   hint+='Government identity not verified.';
+  }else hint='PAN name match requires official verification.';
+ }else if(epic){url='https://electoralsearch.eci.gov.in/';title='Official voter details search';hint=/^[A-Z]{3}[0-9]{7}$/.test(v)?'EPIC format matches. Electoral roll and name not verified.':'Check voter details in the official electoral roll.';}
+ else{url='https://uidai.gov.in/';title='Official Aadhaar verification';hint='Aadhaar format/checksum is not verification of the holder’s name.';}
+ const key=hint+url;if(node.dataset.key===key)return;node.dataset.key=key;node.dataset.warn=String(warn);node.replaceChildren(D.createTextNode(hint+' '));const a=D.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=title;node.append(a);
+}
+function scan(){for(const id of [...PAN,...EPIC,...AAD]){const e=D.getElementById(id);if(e&&e.closest('#app'))update(e)}}
+let queued=false;function queue(){if(queued)return;queued=true;queueMicrotask(()=>{queued=false;scan()})}
+D.addEventListener('input',queue,true);new MutationObserver(queue).observe(D.body,{subtree:true,childList:true});scan();
+})();
+</script>
+
 </html>
 
 <script id="so98-website-review-management">
@@ -12109,3 +12207,252 @@ W.addEventListener('hashchange',openFeedback);
 </script>
 
 <style id="so108-address-review-style">.so108-address-review{padding:9px 12px;border:1px solid #e6c46b;background:#fff6df;color:#73500b;border-radius:8px;font-weight:600;font-size:13px}</style>
+
+<style id="so112-smart-service-hub">
+/* V100.12: mobile presentation only; old desktop and printing are untouched. */
+.so112-hub,.so112-bottom,.so112-owner-toggle,.so112-pan-group,.so112-lang,.so112-form-toggle{display:none!important}
+@media screen and (max-width:760px){
+  :root{--so112-navy:#0b2c77;--so112-blue:#085ef2;--so112-light:#eaf3ff;--so112-line:#d4e5fa}
+  body{overflow-x:hidden}
+  body.so112-nav-visible{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
+  header.top .topinner{gap:7px!important;min-width:0}
+  header.top .brand{flex:1 1 140px!important;min-width:0!important}
+  header.top .brand strong{font-size:clamp(14px,4vw,19px)!important;white-space:normal!important}
+  header.top .brand img{width:39px!important;height:39px!important;flex-shrink:0}
+  #soumikMenuToggle{min-height:44px!important;padding:8px 11px!important}
+  #soumikMenuToggle span{display:none}
+  .so112-lang{display:block!important;width:79px;min-height:44px!important;padding:4px 6px!important;font-size:13px!important;border:1px solid var(--so112-line);border-radius:10px;color:var(--so112-navy);background:#fff;flex:none}
+  /* Only the currently active home layout is adapted. Existing desktop nodes retain their event handlers. */
+  body.so44-home-active #app>.so45-home.so112-ready{background:#f6f9ff!important}
+  body.so44-home-active .so112-ready>.so45-hero{display:none!important}
+  body.so44-home-active .so112-ready>.so45-section{padding:12px 12px 18px!important;margin:0 auto!important;background:transparent!important}
+  .so112-ready>.so45-section>.so45-title-row,.so112-ready>.so45-section>.so45-services{display:none!important}
+  .so112-hub{display:block!important;max-width:540px;margin:0 auto;color:var(--so112-navy);font-family:inherit}
+  .so112-hub h1{font-size:clamp(26px,7vw,35px)!important;line-height:1.16!important;letter-spacing:-.035em!important;margin:0 0 8px!important;color:var(--so112-navy)!important}
+  .so112-hub .so112-intro{padding:16px 4px 13px;text-align:center}
+  .so112-hub .so112-intro p{font-size:14px;line-height:1.5;margin:0;color:#456b9b}
+  .so112-trackbox{background:#eaf3ff;border:1px solid #c8defb;border-radius:16px;padding:14px;margin:8px 0 16px;box-shadow:0 5px 16px #143c7510}
+  .so112-trackbox label{display:block;font-size:17px;font-weight:800;color:var(--so112-navy);margin:0 0 9px}
+  .so112-trackbox form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:0}
+  .so112-trackbox input{min-width:0;width:100%;font-size:16px!important;min-height:48px!important;padding:8px 10px!important;border:1px solid #b4c9ec!important;border-radius:9px!important;background:#fff;color:#16366d}
+  .so112-trackbox button{min-height:48px!important;min-width:66px;padding:8px 13px!important;border-radius:9px!important;background:linear-gradient(105deg,#123684,#085ef2)!important;color:white;border:0;font-weight:750}
+  .so112-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .so112-tile{appearance:none;display:grid!important;grid-template-columns:38px minmax(0,1fr) 13px;gap:8px;align-items:center;min-width:0;min-height:83px!important;text-align:left!important;border:1px solid var(--so112-line)!important;background:white!important;color:#14346b!important;padding:11px 9px!important;border-radius:13px!important;box-shadow:0 3px 8px #14346b0a!important}
+  .so112-tile .so112-icon{height:38px;width:38px;display:grid;place-items:center;font-size:21px;border-radius:10px;background:var(--tile-soft,#e0eeff);line-height:1}
+  .so112-tile b{font-size:13px!important;line-height:1.3;overflow-wrap:anywhere}
+  .so112-tile .so112-arrow{font-size:22px;color:#0b2c77}
+  .so112-wide{display:flex!important;width:100%;align-items:center;gap:11px;padding:13px!important;min-height:52px!important;border:1px solid #d0e0f8!important;border-radius:13px!important;background:#eaf3ff!important;color:#123684!important;text-align:left;font-size:14px!important;font-weight:750!important;margin-top:10px}
+  .so112-wide span:last-child{margin-left:auto}
+  .so112-tile:focus-visible,.so112-wide:focus-visible,.so112-bottom button:focus-visible,.so112-owner-toggle:focus-visible{outline:3px solid #63a6ff;outline-offset:2px}
+  .so112-bottom{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;position:fixed;left:0;right:0;bottom:0;z-index:90;background:linear-gradient(110deg,#061a50,#123684);padding:7px 9px calc(7px + env(safe-area-inset-bottom,0px));box-shadow:0 -5px 24px #061a5029;border-top:1px solid #5691db;border-radius:15px 15px 0 0}
+  .so112-bottom[hidden]{display:none!important}
+  .so112-bottom button{display:grid;justify-items:center;align-content:center;gap:2px;border:0!important;border-radius:11px!important;min-height:54px!important;background:transparent!important;color:white!important;font-size:11px!important;font-weight:700!important;text-align:center;padding:4px 2px!important;box-shadow:none!important}
+  .so112-bottom button[aria-current=page]{background:#ffffff25!important}
+  .so112-bottom .so112-nav-icon{font-size:19px;line-height:1.05}
+  body:has(input:focus-visible) .so112-bottom,body:has(textarea:focus-visible) .so112-bottom,body:has(select:focus-visible) .so112-bottom{display:none!important}
+  /* Service screens and forms: maintain every existing field, validation and button. */
+  #app .layout,#app .so47-service-shell,#app .so42-application-layout{grid-template-columns:minmax(0,1fr)!important;min-width:0!important;gap:11px!important}
+  #app .so42-application-layout{width:calc(100% - 20px)!important;margin:10px auto!important}
+  #app .so42-application-layout.so112-form-menu:not(.so112-form-menu-open)>.sidebar{display:none!important}
+  #app .so42-application-layout.so112-form-menu-open>.sidebar{display:flex!important;flex-direction:column!important;width:100%!important;position:static!important;max-height:none!important}
+  .so112-form-toggle{display:flex!important;align-items:center;justify-content:space-between;min-height:44px!important;padding:10px 13px!important;border:1px solid #cbdcff!important;border-radius:11px!important;background:#eaf3ff!important;color:#0b2c77!important;font-weight:750!important}
+  #app .so42-application-main{min-width:0!important;width:100%!important}
+  #app .so42-application-hero{padding:14px!important;border-radius:15px!important;gap:8px!important;min-height:0!important}
+  #app .so42-hero-identity{min-width:0;gap:9px!important}
+  #app .so42-hero-symbol{width:38px!important;height:38px!important;flex-shrink:0!important}
+  #app .so42-hero-intro h2{font-size:clamp(17px,4.6vw,23px)!important;line-height:1.25!important;overflow-wrap:anywhere}
+  #app .so42-hero-step{padding:6px!important;min-width:0!important}
+  #app .so42-hero-step b{font-size:16px!important}
+  #app .so42-hero-step span:last-child{display:none!important}
+  #app .so42-progress{padding:13px 5px 9px!important;gap:2px!important}
+  #app .so42-progress-name{font-size:9px!important;line-height:1.15!important;overflow-wrap:anywhere}
+  #app .so42-progress-state{display:none!important}
+  #app .so42-step-columns{display:block!important;padding:0!important;min-width:0!important}
+  #app .so42-step-content{min-width:0!important;padding:14px 10px!important}
+  #app .so42-assist-rail{margin:0 10px 10px!important;min-width:0!important}
+  #app .so42-step-content>.formgrid,#app .formgrid{grid-template-columns:minmax(0,1fr)!important;gap:11px!important}
+  #app .formgrid .field.span2{grid-column:1/-1!important}
+  #app .so42-step-content .field{min-width:0!important;width:100%!important;padding:12px!important;border-radius:13px!important;font-size:13px!important;box-sizing:border-box!important}
+  #app .so42-step-content .field:before{display:none!important}
+  #app .formgrid input:not([type=checkbox]):not([type=radio]):not([type=file]),#app .formgrid select,#app .formgrid textarea,#app .soumik-checkout input:not([type=file]):not([type=radio]),#app .searchrow input,#ownerAuthForm input{min-height:48px!important;font-size:16px!important;max-width:100%!important;box-sizing:border-box!important}
+  #app .formgrid textarea{min-height:90px!important}
+  #app .so42-form-panel{overflow:visible!important;min-width:0!important;border-radius:17px!important}
+  #app .so42-action-bar{position:sticky!important;bottom:0!important;z-index:15!important;padding:11px 10px calc(11px + env(safe-area-inset-bottom,0px))!important;box-shadow:0 -5px 14px #173b7511;border-radius:0 0 16px 16px!important}
+  #app .so42-action-bar button{min-height:48px!important;font-size:13px!important;white-space:normal!important}
+  #app .so47-service-grid,#app .service-choice-grid,#app .soumik-checkout-grid,#app .soumik-owner-app-fields,#app .soumik-owner-action-grid{grid-template-columns:minmax(0,1fr)!important}
+  #app .so47-service-side{display:none!important}
+  #app .so47-service-banner{min-height:0!important;padding:15px!important}
+  #app .so47-svc-card{border-radius:14px!important}
+  #app .so47-svc-cta,#app .soumik-checkout button,#app .soumik-owner-app-card button,#app .soumik-owner-app-card select,#app .searchrow button{min-height:46px!important;white-space:normal!important}
+  #app .soumik-checkout,#app .soumik-track-card,#app .so111-cancelled-card{max-width:100%!important;min-width:0!important;padding:14px!important;overflow-wrap:anywhere}
+  #app .soumik-track-grid{grid-template-columns:minmax(0,1fr)!important}
+  #app .tablewrap,#app .so28-tablewrap{overflow-x:auto!important;max-width:100%!important;-webkit-overflow-scrolling:touch}
+  #app .so28-shell{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;min-width:0!important}
+  .so112-owner-toggle{display:flex!important;align-items:center;justify-content:space-between;grid-column:1/-1;min-height:48px;width:100%;border-radius:12px!important;padding:12px 14px!important;background:linear-gradient(105deg,#061a50,#123684)!important;color:white!important;border:0!important;font-size:14px;font-weight:750}
+  #app .so28-shell.so112-owner-menu:not(.so112-menu-open)>.so28-sidebar{display:none!important}
+  #app .so28-shell.so112-menu-open>.so28-sidebar{display:flex!important;flex-direction:column!important;position:static!important;max-height:none!important;min-height:0!important;width:100%!important;overflow:visible!important}
+  #app .so28-sidebar button{min-height:46px!important}
+  #app .so28-main,#app .so28-work-grid{min-width:0!important;max-width:100%!important}
+  #app .so28-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+  #app .so28-work-grid,#app .so28-pay-cards{grid-template-columns:minmax(0,1fr)!important}
+  #app .so28-welcome{grid-template-columns:minmax(0,1fr)!important;padding:15px!important}
+  #app .so28-welcome-device{display:none!important}
+  #app .so28-welcome h1{font-size:22px!important;line-height:1.2!important}
+  #app .so28-welcome>*{min-width:0!important}
+  #app .so28-hero-meta{display:flex!important;flex-wrap:wrap!important}
+  /* Three visible segments; real original input stays present for existing checks. */
+  #app .so112-pan-group{display:grid!important;grid-template-columns:minmax(0,5fr) minmax(0,4fr) minmax(0,2fr);gap:5px;padding-right:28px;align-items:center}
+  #app .so112-pan-group input{width:100%!important;min-width:0!important;padding:8px 3px!important;text-align:center!important;letter-spacing:1px!important;text-transform:uppercase;font-weight:750!important;font-size:16px!important}
+  #app .so112-pan-original{position:absolute!important;inset:0 auto auto 0!important;opacity:0!important;width:1px!important;height:1px!important;min-height:0!important;max-width:1px!important;padding:0!important;border:0!important;pointer-events:none!important}
+  #app .so112-pan-message{grid-column:1/-1;color:#b42318;font-size:12px;line-height:1.35}
+  #app .so112-pan-message:empty{display:none}
+  #app .formgrid input.so112-pan-original:not([type=checkbox]):not([type=radio]):not([type=file]){min-height:0!important}
+  #app .so112-pan-group[data-invalid=true] input{border-color:#dc315a!important}
+  @media(max-width:350px){.so112-grid{gap:7px}.so112-tile{grid-template-columns:30px minmax(0,1fr);padding:9px 7px!important;gap:6px}.so112-tile .so112-icon{width:30px;height:30px;font-size:17px}.so112-tile .so112-arrow{display:none}.so112-lang{width:68px}.so112-tile b{font-size:12px!important}}
+}
+
+</style>
+<script id="so112-smart-service-hub-script">
+(()=>{
+'use strict';
+const D=document,W=window, mq=matchMedia('(max-width:760px)');
+const PAN=['oldPan','panNumber','existingPan'];
+const strings={
+ en:{title:'Smart Service Hub',intro:'Online assistance for your important document services.',trackTitle:'Track Your Application',trackHint:'Enter tracking ID',track:'Track',pan:'PAN Card Services',pvc:'Aadhaar PVC',voter:'Voter Card Services',tracking:'Track Application',support:'Support',reviews:'Reviews',downloads:'PVC & Downloads',feedback:'Your Feedback Matters',home:'Home',services:'Services',owner:'Owner menu',letters:'First five letters',numbers:'Next four digits',last:'Final letter'},
+ bn:{title:'স্মার্ট সার্ভিস হাব',intro:'আপনার গুরুত্বপূর্ণ নথির জন্য অনলাইন সহায়তা।',trackTitle:'আবেদন ট্র্যাক করুন',trackHint:'ট্র্যাকিং নম্বর লিখুন',track:'ট্র্যাক',pan:'প্যান কার্ড পরিষেবা',pvc:'আধার PVC',voter:'ভোটার কার্ড পরিষেবা',tracking:'আবেদন ট্র্যাকিং',support:'সহায়তা',reviews:'রিভিউ',downloads:'PVC ও ডাউনলোড',feedback:'আপনার মতামত জানান',home:'হোম',services:'পরিষেবা',owner:'ওনার মেনু',letters:'প্রথম পাঁচটি ইংরেজি অক্ষর',numbers:'পরের চারটি সংখ্যা',last:'শেষ ইংরেজি অক্ষর'},
+ hi:{title:'स्मार्ट सर्विस हब',intro:'ज़रूरी दस्तावेज़ सेवाओं के लिए ऑनलाइन सहायता।',trackTitle:'आवेदन ट्रैक करें',trackHint:'ट्रैकिंग आईडी दर्ज करें',track:'ट्रैक',pan:'पैन कार्ड सेवाएँ',pvc:'आधार PVC',voter:'वोटर कार्ड सेवाएँ',tracking:'आवेदन ट्रैकिंग',support:'सहायता',reviews:'समीक्षाएँ',downloads:'PVC और डाउनलोड',feedback:'अपनी प्रतिक्रिया दें',home:'होम',services:'सेवाएँ',owner:'ओनर मेनू',letters:'पहले पाँच अक्षर',numbers:'अगले चार अंक',last:'अंतिम अक्षर'}
+};
+const lang=()=>strings[D.getElementById('lang')?.value]?D.getElementById('lang').value:'en';
+const L=()=>strings[lang()];
+const node=(tag,cls,text)=>{const e=D.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
+const button=(cls,text,fn)=>{const b=node('button',cls,text);b.type='button';b.addEventListener('click',fn);return b;};
+const nav=(page,args)=>{W.soumikToggleMobileMenu?.(false);W.go?.(page,args);};
+let publicPage='home', bar=null, lastLanguage='', langSelect=null, pending=false;
+function openServices(){nav('home');requestAnimationFrame(()=>D.querySelector('.so112-grid')?.scrollIntoView({behavior:'smooth',block:'start'}));}
+function mountLanguage(){
+ const original=D.getElementById('lang'),menu=D.getElementById('soumikMenuToggle');if(!original||!menu)return;
+ if(!langSelect?.isConnected){
+  langSelect=node('select','so112-lang');langSelect.setAttribute('aria-label','Language');
+  for(const option of original.options){const o=node('option','',option.textContent.trim());o.value=option.value;langSelect.append(o)}
+  langSelect.addEventListener('change',()=>{original.value=langSelect.value;original.dispatchEvent(new Event('change',{bubbles:true}));schedule()});
+  menu.before(langSelect);
+ }
+ if(langSelect.value!==original.value)langSelect.value=original.value;
+}
+function makeHub(){
+ const root=D.querySelector('#app > .so45-home'),section=root?.querySelector('#serviceCards');
+ if(!section)return;
+ let hub=section.querySelector('.so112-hub');
+ if(hub?.dataset.lang===lang())return;
+ hub?.remove();
+ const t=L();hub=node('section','so112-hub');hub.dataset.lang=lang();
+ const intro=node('div','so112-intro');intro.append(node('h1','',t.title),node('p','',t.intro));
+ const trackbox=node('section','so112-trackbox'),label=node('label','',t.trackTitle),form=node('form'),input=node('input'),submit=node('button','',t.track);
+ input.id='so112Track';input.type='text';input.autocomplete='off';input.placeholder=t.trackHint;label.htmlFor=input.id;submit.type='submit';
+ form.append(input,submit);trackbox.append(label,form);
+ form.addEventListener('submit',ev=>{ev.preventDefault();const id=input.value.trim();if(!id){input.focus();return;}const old=D.getElementById('homeTrack');if(old&&typeof W.trackFromHome==='function'){old.value=id;W.trackFromHome();}else{nav('tracking');const field=D.getElementById('trackInput');if(field){field.value=id;W.searchTrack?.()}}});
+ const cards=[
+  ['🪪',t.pan,'#dcecff',()=>nav('panservices')],
+  ['🆔',t.pvc,'#ffe6f0',()=>nav('apply',{service:'pvc'})],
+  ['🗳️',t.voter,'#fff0dc',()=>nav('voterservices')],
+  ['🔎',t.tracking,'#dcfaef',()=>nav('tracking')],
+  ['🎧',t.support,'#dcecff',()=>nav('support')],
+  ['★',t.reviews,'#ffe6f0',()=>nav('reviews')]
+ ];
+ const grid=node('div','so112-grid');
+ for(const [icon,title,tone,fn] of cards){const b=button('so112-tile',null,fn);b.style.setProperty('--tile-soft',tone);const ic=node('span','so112-icon',icon);ic.setAttribute('aria-hidden','true');const ar=node('span','so112-arrow','›');ar.setAttribute('aria-hidden','true');b.append(ic,node('b','',title),ar);grid.append(b)}
+ function wide(icon,title,fn){const b=button('so112-wide',null,fn);b.append(node('span','',icon),node('span','',title),node('span','','›'));return b;}
+ hub.append(intro,trackbox,grid,wide('📥',t.downloads,()=>nav('pvc')),wide('💬',t.feedback,()=>nav('reviews')));
+ section.prepend(hub);root.classList.add('so112-ready');
+}
+function makeBar(){
+ if(bar?.isConnected&&lastLanguage===lang())return;
+ bar?.remove();bar=node('nav','so112-bottom');bar.setAttribute('aria-label','Mobile navigation');bar.hidden=true;lastLanguage=lang();
+ const t=L(),items=[['⌂',t.home,'home',()=>nav('home')],['▦',t.services,'services',openServices],['🔎',t.track,'tracking',()=>nav('tracking')],['🎧',t.support,'support',()=>nav('support')]];
+ for(const [icon,title,key,fn] of items){const b=button('',null,fn);b.dataset.page=key;const ic=node('span','so112-nav-icon',icon);ic.setAttribute('aria-hidden','true');b.append(ic,node('span','',title));bar.append(b)}
+ D.body.append(bar);
+}
+function syncBar(){
+ const app=D.getElementById('app');
+ const show=!!app&&!!bar&&mq.matches&&['home','services','panservices','voterservices','pvc','download','tracking','support','reviews'].includes(publicPage)
+   &&!app.querySelector('.so42-application-layout,.soumik-checkout,.so28-shell,#ownerAuthForm');
+ if(bar)bar.hidden=!show;D.body.classList.toggle('so112-nav-visible',show);
+ if(!show)return;
+ const key=['panservices','voterservices','pvc','download','services'].includes(publicPage)?'services':publicPage==='reviews'?'home':publicPage;
+ for(const b of bar.querySelectorAll('button')){if(b.dataset.page===key)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
+}
+function mountOwner(){
+ const shell=D.querySelector('#app .so28-shell'),side=shell?.querySelector(':scope > .so28-sidebar');if(!side)return;
+ let toggle=shell.querySelector(':scope > .so112-owner-toggle');
+ if(!toggle){toggle=button('so112-owner-toggle',null,()=>{const open=shell.classList.toggle('so112-menu-open');toggle.setAttribute('aria-expanded',String(open));toggle.lastElementChild.textContent=open?'−':'+'});
+  toggle.append(node('span','',L().owner),node('span','','+'));toggle.setAttribute('aria-expanded','false');side.before(toggle);shell.classList.add('so112-owner-menu');
+  side.addEventListener('click',e=>{if(!mq.matches||!e.target.closest('button'))return;shell.classList.remove('so112-menu-open');toggle.setAttribute('aria-expanded','false');toggle.lastElementChild.textContent='+'});
+ }else if(toggle.firstElementChild.textContent!==L().owner)toggle.firstElementChild.textContent=L().owner;
+}
+function mountFormMenu(){
+ const shell=D.querySelector('#app .so42-application-layout'),side=shell?.querySelector(':scope > .sidebar');if(!side)return;
+ let toggle=shell.querySelector(':scope > .so112-form-toggle');
+ const label=lang()==='bn'?'আবেদন মেনু':lang()==='hi'?'आवेदन मेनू':'Application menu';
+ if(!toggle){toggle=button('so112-form-toggle',null,()=>{const open=shell.classList.toggle('so112-form-menu-open');toggle.setAttribute('aria-expanded',String(open));toggle.lastElementChild.textContent=open?'−':'+'});toggle.append(node('span','',label),node('span','','+'));toggle.setAttribute('aria-expanded','false');side.before(toggle);shell.classList.add('so112-form-menu');}
+ else if(toggle.firstElementChild.textContent!==label)toggle.firstElementChild.textContent=label;
+}
+const records=new Map();
+const lengths=[5,4,1];
+const validPrefix=v=>typeof v==='string'&&v.length<=10&&Array.from(v).every((c,i)=>i<5||i===9?/^[A-Z]$/.test(c):/^[0-9]$/.test(c));
+const cleanPart=(s,i)=>String(s).toUpperCase().replace(i===1?/[^0-9]/g:/[^A-Z]/g,'').slice(0,lengths[i]);
+function joinPrefix(parts){let value='';for(let i=0;i<3;i++){value+=cleanPart(parts[i],i);if(parts[i].length!==lengths[i])break;}return value;}
+function split(value){const v=String(value||'').toUpperCase();return [cleanPart(v.slice(0,5),0),cleanPart(v.slice(5,9),1),cleanPart(v.slice(9,10),2)];}
+function mountPan(real){
+ if(records.has(real)||!real.closest('.so94-input-wrap'))return;
+ const wrap=real.closest('.so94-input-wrap'),group=node('span','so112-pan-group');
+ group.setAttribute('role','group');group.setAttribute('aria-label','PAN card number');
+ const labels=[L().letters,L().numbers,L().last];
+ const parts=lengths.map((n,i)=>{const e=node('input');e.type='text';e.inputMode=i===1?'numeric':'text';e.maxLength=n;e.autocomplete='off';e.autocapitalize=i===1?'off':'characters';e.spellcheck=false;e.placeholder=i===0?'AAAAA':i===1?'0000':'A';e.setAttribute('aria-label',labels[i]);e.setAttribute('enterkeyhint',i===2?'done':'next');e.pattern=i===1?'[0-9]{4}':i===0?'[A-Za-z]{5}':'[A-Za-z]';group.append(e);return e});
+ const hint=node('small','so112-pan-message');hint.setAttribute('aria-live','polite');group.append(hint);
+ const state={group,parts,tabindex:real.getAttribute('tabindex'),inputmode:real.getAttribute('inputmode'),syncing:false,handler:null,focus:null};
+ records.set(real,state);real.classList.add('so112-pan-original');real.tabIndex=-1;wrap.insertBefore(group,real.nextSibling);
+ split(real.value).forEach((v,i)=>parts[i].value=v);
+ function sync(){hint.textContent='';const v=joinPrefix(parts.map(p=>p.value));if(!validPrefix(v))return;state.syncing=true;real.value=v;real.dispatchEvent(new Event('input',{bubbles:true}));state.syncing=false;group.dataset.invalid=String(!!real.value&&real.value.length!==10);}
+ function focus(i){const e=parts[i];try{e.focus({preventScroll:true});e.setSelectionRange(e.value.length,e.value.length)}catch(_){e.focus()}}
+ parts.forEach((e,i)=>{
+  e.addEventListener('beforeinput',ev=>{if(ev.isComposing||!ev.cancelable||!ev.inputType?.startsWith('insert')||typeof ev.data!=='string')return;const data=ev.data.toUpperCase();if(!(i===1?/^[0-9]+$/:/^[A-Z]+$/).test(data)){ev.preventDefault();group.dataset.invalid='true';hint.textContent=labels[i];}});
+  e.addEventListener('input',ev=>{if(ev.isComposing)return;const v=cleanPart(e.value,i);if(e.value!==v)e.value=v;sync();if(v.length===lengths[i]&&i<2&&!ev.inputType?.startsWith('delete'))focus(i+1)});
+  e.addEventListener('compositionend',()=>e.dispatchEvent(new Event('input',{bubbles:true})));
+  e.addEventListener('paste',ev=>{const v=ev.clipboardData?.getData('text/plain').trim().toUpperCase();if(!v)return;if(/^[A-Z]{5}\d{4}[A-Z]$/.test(v)){ev.preventDefault();split(v).forEach((a,k)=>parts[k].value=a);sync();focus(2);return;}const ok=(i===1?/^[0-9]+$/:/^[A-Z]+$/).test(v);if(!ok){ev.preventDefault();group.dataset.invalid='true';hint.textContent=labels[i];}});
+  e.addEventListener('keydown',ev=>{if(ev.key==='Backspace'&&!e.value&&i>0){ev.preventDefault();focus(i-1);}else if(ev.key==='Enter'&&i<2){ev.preventDefault();focus(i+1)}});
+ });
+ state.handler=()=>{if(state.syncing)return;split(real.value).forEach((v,i)=>parts[i].value=v);};real.addEventListener('input',state.handler);
+ state.focus=()=>{const next=parts.findIndex((p,i)=>p.value.length<lengths[i]);focus(next<0?2:next);};real.addEventListener('focus',state.focus);
+}
+function unmountPan(real,state){real.removeEventListener('input',state.handler);real.removeEventListener('focus',state.focus);state.group.remove();real.classList.remove('so112-pan-original');if(state.tabindex===null)real.removeAttribute('tabindex');else real.setAttribute('tabindex',state.tabindex);records.delete(real);}
+function scanInputs(){
+ for(const [real,state] of records){if(!real.isConnected||!mq.matches)unmountPan(real,state);}
+ if(!mq.matches)return;
+ for(const id of PAN){const real=D.getElementById(id);if(real?.closest('#app .formgrid'))mountPan(real);}
+ // Never force mixed-format UTR, tracking ID, passwords or email to numeric.
+ const selector='input[type=tel], input[autocomplete=one-time-code], input[id=mobile], input[id=oldMobile], input[id=newMobile], input[id=phone], input[id=contactNumber], input[id=aadhaarNumber], input[id=pin]';
+ for(const e of D.querySelectorAll(selector))if(e.inputMode!=='numeric')e.inputMode='numeric';
+}
+function scan(){
+ pending=false;
+ scanInputs();
+ if(!mq.matches){
+  if(bar)bar.hidden=true;D.body.classList.remove('so112-nav-visible');
+  return;
+ }
+ mountLanguage();makeHub();makeBar();mountOwner();mountFormMenu();syncBar();
+}
+function schedule(){if(pending)return;pending=true;requestAnimationFrame(scan);}
+function init(){
+ const original=W.go;
+ if(typeof original==='function')W.go=function(page,...rest){publicPage=String(page||'home');const result=original.apply(this,[page,...rest]);schedule();return result};
+ const app=D.getElementById('app');if(app)new MutationObserver(schedule).observe(app,{childList:true,subtree:true});
+ // Existing modal code may create OTP/telephone fields outside #app; only update on actual focus.
+ D.addEventListener('focusin',ev=>{if(!mq.matches)return;const e=ev.target;if(e instanceof HTMLInputElement&&(e.type==='tel'||e.autocomplete==='one-time-code'))e.inputMode='numeric';});
+ D.addEventListener('change',ev=>{if(ev.target.id==='lang')schedule()});
+ mq.addEventListener?.('change',schedule);schedule();
+}
+if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+
+</script>
