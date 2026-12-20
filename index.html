@@ -6891,6 +6891,8 @@ label.field.soumik-file-invalid{border:2px solid #d12b42!important;border-radius
  document.addEventListener('change',function(e){
    const input=e.target;
    if(!(input instanceof HTMLInputElement)||input.type!=='file')return;
+   // Training uploads have their own size checks; other document uploads retain the 10 MB cap.
+   if(input.closest('#so115-modal')&&['video','template'].includes(input.dataset.so115Upload))return;
    const wrap=input.closest('label.field');
    if(wrap)wrap.classList.remove('soumik-file-valid','soumik-file-invalid');
    const files=Array.from(input.files||[]);
@@ -8846,6 +8848,7 @@ new MutationObserver(mountReview).observe(D.body,{childList:true,subtree:true});
 .so115-desc{white-space:pre-wrap;overflow-wrap:anywhere}.so115-badge{font-weight:700}
 .so115-notice{padding:10px 12px;border-radius:9px;background:#eaf5ff;color:#234367;font-size:13px;overflow-wrap:anywhere;margin:0}.so115-notice.error{background:#fff1ef;color:#a32e36}
 .so115-dialog progress{width:100%;accent-color:#0867d8}.so115-dialog [hidden]{display:none!important}
+.so115-template-area{display:grid;gap:9px;padding:12px;background:#f5f9ff;border:1px solid #d8e6f4;border-radius:10px;min-width:0}.so115-template-area h3{font-size:15px}.so115-template-area input[type=file]{max-width:100%}
 #soumikMainNav .so115-nav-button{white-space:nowrap!important}
 #soumikMainNav #so115-download-nav{color:#084eae!important;background:#eaf4ff!important;border:1px solid #c8dcf9!important;border-radius:9px!important}
 @media(max-width:680px){.so115-grid{grid-template-columns:1fr}.so115-card{padding:13px}.so115-actions>*{flex:1 1 135px}.so115-dialog .so96-refund-header{padding:17px}.so115-thumb{min-height:200px}}
@@ -8855,6 +8858,15 @@ new MutationObserver(mountReview).observe(D.body,{childList:true,subtree:true});
 (()=>{
 'use strict';
 const W=window,D=document,videoTable='so115_training_videos',settingsTable='so115_youtube_settings';
+const VIDEO_MAX=1024*1024*1024,TEMPLATE_MAX=25*1024*1024,templateBucket='so115-training-templates';
+const templateExtensions=['png','jpg','jpeg','webp','pdf','zip','psd','ai','cdr','pptx','docx','svg'];
+const templateExt=f=>String(f?.name||'').split('.').pop().toLowerCase();
+const templateValid=f=>!!f&&f.size>0&&f.size<=TEMPLATE_MAX&&templateExtensions.includes(templateExt(f));
+const templateName=f=>(String(f.name).replace(/[\u0000-\u001f\u007f/\\]/g,'_').trim()||'Template.'+templateExt(f)).slice(0,200);
+const validTemplatePath=p=>typeof p==='string'&&/^[a-f0-9-]{36}[.][a-z0-9]{2,5}$/.test(p);
+const templateReady=r=>Object.prototype.hasOwnProperty.call(r,'template_path');
+const templateLabel=r=>String(r.template_name||'Training template')+' ('+(Number(r.template_size)/1048576).toFixed(2)+' MB)';
+const sizeMB=n=>(n/1048576).toFixed(1)+' MB';
 const validId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{11}$/.test(v);
 const ytID=raw=>{try{const u=new URL(String(raw).trim());if(u.protocol!=='https:'||u.username||u.password||u.port)return null;let id='';if(u.hostname==='youtu.be')id=u.pathname.split('/')[1];else if(['youtube.com','www.youtube.com','m.youtube.com','www.youtube-nocookie.com'].includes(u.hostname)){const x=u.pathname.split('/');id=u.pathname==='/watch'?u.searchParams.get('v'):['embed','shorts','live'].includes(x[1])?x[2]:'';}return validId(id)?id:null;}catch{return null}};
 const node=(tag,t='',cls='')=>{const n=D.createElement(tag);n.textContent=String(t??'');if(cls)n.className=cls;return n};
@@ -8884,8 +8896,64 @@ W.so115DownloadApp=()=>{
  windows.append(node('p','Install the web app from Microsoft Edge or Google Chrome and open it from your desktop or Start menu.'),install,msg,node('small','Edge: ⋯ → Apps → Install this site as an app. Chrome: ⋮ → Cast, save, and share → Install page as app (menu wording may vary). This installs a PWA, not a separate Windows .exe or .msix file.'));body.append(windows);
 };
 function thumb(id){const img=node('img');img.src='https://i.ytimg.com/vi/'+id+'/hqdefault.jpg';img.alt='YouTube training video thumbnail';img.loading='lazy';img.referrerPolicy='no-referrer';return img}
-function videoCard(r,allowPlay=true){const c=card('');if(!validId(r.video_id))return c;const art=node('div','','so115-thumb');art.append(thumb(r.video_id));if(allowPlay){const play=btn('▶ Watch video',()=>{const f=node('iframe');f.src='https://www.youtube-nocookie.com/embed/'+r.video_id+'?autoplay=1';f.title=r.title;f.allow='accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';art.replaceChildren(f)},true);play.className='so115-play';art.append(play)}c.append(art,node('h3',r.title),node('p',r.description||'','so115-desc'),anchor('Open on YouTube ↗','https://www.youtube.com/watch?v='+r.video_id));return c}
-async function pageRows(c,offset,publicOnly){let q=c.from(videoTable).select('id,video_id,title,description,published,created_at');if(publicOnly)q=q.eq('published',true);const {data,error}=await q.order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+19);if(error)throw Error('Training videos unavailable. Please try again later.');return data||[]}
+function videoCard(r,allowPlay=true){const c=card('');if(!validId(r.video_id))return c;const art=node('div','','so115-thumb');art.append(thumb(r.video_id));if(allowPlay){const play=btn('▶ Watch video',()=>{const f=node('iframe');f.src='https://www.youtube-nocookie.com/embed/'+r.video_id+'?autoplay=1';f.title=r.title;f.allow='accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';art.replaceChildren(f)},true);play.className='so115-play';art.append(play)}c.append(art,node('h3',r.title),node('p',r.description||'','so115-desc'),anchor('Open on YouTube ↗','https://www.youtube.com/watch?v='+r.video_id));addTemplateDownload(c,r);return c}
+async function pageRows(c,offset,publicOnly){
+ const base='id,video_id,title,description,published,created_at';
+ function query(fields){let q=c.from(videoTable).select(fields);if(publicOnly)q=q.eq('published',true);return q.order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+19)}
+ let {data,error}=await query(base+',template_path,template_name,template_size');
+ // Preserve the old training-video listings until the template migration has been installed.
+ if(error&&['42703','PGRST204'].includes(error.code)){({data,error}=await query(base))}
+ if(error)throw Error('Training videos unavailable. Please try again later.');return data||[];
+}
+function addTemplateDownload(c,r){
+ if(!validTemplatePath(r.template_path))return;
+ const n=note(),a=actions(),download=btn('↓ Download template',()=>safe(download,n,async()=>{
+  status(n,'Downloading template…');
+  const {data,error}=await client().storage.from(templateBucket).download(r.template_path);
+  if(error||!data)throw Error('Template unavailable. It may have been removed or unpublished.');
+  const address=URL.createObjectURL(data),link=node('a');link.href=address;link.download=r.template_name||'training-template';D.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(address),30000);
+  status(n,'Template download started.');
+ }),true);
+ a.append(download);c.append(node('small',templateLabel(r)),a,n);
+}
+function addTemplateManager(c,r,db,refresh){
+ const area=node('section','','so115-template-area');area.append(node('h3','Training video template'));
+ if(!templateReady(r)){area.append(node('p','Template upload requires the Training Template SQL update. Existing videos still work.'));c.append(area);return}
+ const f=field(r.template_path?'Replace template file':'Upload template / design file','file'),n=note(),a=actions();f.i.accept=templateExtensions.map(x=>'.'+x).join(',');f.i.dataset.so115Upload='template';
+ area.append(f.l,node('small','PNG, JPG, WEBP, PDF, ZIP, PSD, AI, CDR, PPTX, DOCX or SVG · up to 25 MB. Visitors can download it after the video listing is published.'));
+ f.i.addEventListener('change',()=>{const selected=f.i.files?.[0];if(!selected)return status(n,'');if(!templateValid(selected)){f.i.value='';return status(n,'Choose a supported template file up to 25 MB.',true)}status(n,selected.name+' · '+sizeMB(selected.size)+' · Ready to upload')});
+ const saveTemplate=btn(r.template_path?'Replace template':'Upload template',()=>safe(saveTemplate,n,async()=>{
+  const selected=f.i.files?.[0];if(!templateValid(selected))throw Error('Choose a supported template file up to 25 MB.');
+  if(r.template_path&&!W.confirm('Replace the current template for this video?'))return;
+  await owner();const path=crypto.randomUUID()+'.'+templateExt(selected),bucket=db.storage.from(templateBucket);
+  status(n,'Uploading template…');
+  const {error:uploadError}=await bucket.upload(path,selected,{contentType:'application/octet-stream',upsert:false});
+  if(uploadError)throw Error('Template upload failed: '+(uploadError.message||'Check the storage bucket and upload limit.'));
+  const row={template_path:path,template_name:templateName(selected),template_size:selected.size};
+  let query=db.from(videoTable).update(row).eq('id',r.id);query=r.template_path?query.eq('template_path',r.template_path):query.is('template_path',null);
+  const {data,error}=await query.select('id').maybeSingle();
+  if(error||!data){
+   // If the result is ambiguous, retain the upload rather than deleting a potentially linked file.
+   throw Error('Template upload finished but linking was not confirmed. Refresh the video before retrying.');
+  }
+  f.i.value='';status(n,'Template saved.');
+  if(validTemplatePath(r.template_path)){const {error:cleanup}=await bucket.remove([r.template_path]);if(cleanup)W.alert('New template saved. The old storage file could not be removed.')}
+  await refresh(true);
+ }),true);
+ a.append(saveTemplate);
+ if(validTemplatePath(r.template_path)){
+  const remove=btn('Remove template',()=>safe(remove,n,async()=>{
+   if(!W.confirm('Remove the template from this training video?'))return;
+   await owner();
+   const {data,error}=await db.from(videoTable).update({template_path:null,template_name:null,template_size:null}).eq('id',r.id).eq('template_path',r.template_path).select('id').maybeSingle();
+   if(error||!data)throw Error('Template removal not confirmed. Refresh and try again.');
+   const result=await db.storage.from(templateBucket).remove([r.template_path]);
+   if(result.error)W.alert('Template was unlinked, but the old storage file could not be removed.');
+   await refresh(true);
+  }));a.append(remove);
+ }
+ area.append(a,n);c.append(area);
+}
 W.so115PublicTraining=async()=>{
  const {d,body}=open('Training Videos'),grid=node('div','','so115-grid'),more=btn('Load more videos',()=>load()),n=note();let offset=0,busy=false;body.append(node('p','Learn how to use SOUMIK ONLINE with video tutorials.'),grid,more,n);
  async function load(){if(busy||!d.isConnected)return;busy=true;more.disabled=true;status(n,'Loading videos…');try{const rows=await pageRows(client(),offset,true);if(!d.isConnected)return;for(const r of rows)grid.append(videoCard(r));offset+=rows.length;more.hidden=rows.length<20;status(n,offset===0?'No training videos published yet.':'');}catch(e){status(n,e.message,true)}finally{busy=false;more.disabled=false}}
@@ -8916,8 +8984,9 @@ W.so115ManageTraining=async()=>{
  const clearEditor=()=>{editId=null;url.i.value='';title.i.value='';desc.i.value='';pub.checked=false;save.textContent='Save training video'};
  const save=btn('Save training video',()=>safe(save,en,async()=>{const id=ytID(url.i.value),t=title.i.value.trim(),description=desc.i.value.trim();if(!id||!t||t.length>100||description.length>5000)throw Error('Enter a valid YouTube link and title.');if(pub.checked&&!W.confirm('Confirm this video can be viewed by visitors (public or unlisted) and permits embedding. Publish it on the website?'))return;await owner();const row={video_id:id,title:t,description,published:pub.checked};const q=editId?db.from(videoTable).update(row).eq('id',editId):db.from(videoTable).insert(row);const {data,error}=await q.select('id').single();if(error||!data)throw Error(error?.code==='23505'?'This video is already in Training Videos. Edit the existing entry.':'Could not save video. Check Owner access.');clearEditor();status(en,'Training video saved.');await refresh(true);}),true);
  edActions.append(getDetails,save,btn('Clear',clearEditor));editor.append(url.l,title.l,desc.l,pubLabel,edActions,en);body.append(editor);
- const uCard=card('Upload video directly to your YouTube channel'),file=field('Video file','file'),ut=field('YouTube title','text',100),ud=field('YouTube description','textarea',5000),privacy=select('YouTube visibility',[['','Select visibility'],['private','Private'],['unlisted','Unlisted'],['public','Public']]),kids=select('Is this video made for kids?',[['','Choose an answer'],['no','No, not made for kids'],['yes','Yes, made for kids']]),un=note(),progress=node('progress'),uploadActions=actions();file.i.accept='video/*';progress.max=100;progress.value=0;progress.hidden=true;
- const upload=btn('Upload to YouTube',()=>safe(upload,un,async()=>{if(uploadUnknown)throw Error('Check YouTube Studio first to avoid duplicate upload. Reopen this screen only after checking.');const f=file.i.files?.[0],t=ut.i.value.trim(),de=ud.i.value.trim(),visibility=privacy.i.value;if(!f||!/^video\//.test(f.type)||f.size<=0||f.size>256*1024*1024*1024||!t||t.length>100||de.length>5000||!['public','private','unlisted'].includes(visibility)||!['yes','no'].includes(kids.i.value))throw Error('Choose a video, title, visibility and audience.');const auth=access();await owner();if(!W.confirm('Upload '+f.name+' to your connected YouTube channel as '+visibility+'? The website entry will be saved as a draft.'))return;
+ const uCard=card('Upload video directly to your YouTube channel'),file=field('Video file','file'),ut=field('YouTube title','text',100),ud=field('YouTube description','textarea',5000),privacy=select('YouTube visibility',[['','Select visibility'],['private','Private'],['unlisted','Unlisted'],['public','Public']]),kids=select('Is this video made for kids?',[['','Choose an answer'],['no','No, not made for kids'],['yes','Yes, made for kids']]),un=note(),progress=node('progress'),uploadActions=actions();file.i.accept='video/*';file.i.dataset.so115Upload='video';progress.max=100;progress.value=0;progress.hidden=true;
+ file.i.addEventListener('change',()=>{const selected=file.i.files?.[0];if(!selected)return status(un,'');if(!selected.size||selected.size>VIDEO_MAX){file.i.value='';return status(un,'Choose a video up to 1 GB.',true)}status(un,selected.name+' · '+sizeMB(selected.size)+' · Ready to upload')});
+ const upload=btn('Upload to YouTube',()=>safe(upload,un,async()=>{if(uploadUnknown)throw Error('Check YouTube Studio first to avoid duplicate upload. Reopen this screen only after checking.');const f=file.i.files?.[0],t=ut.i.value.trim(),de=ud.i.value.trim(),visibility=privacy.i.value;if(!f||!/^video\//.test(f.type)||f.size<=0||f.size>VIDEO_MAX||!t||t.length>100||de.length>5000||!['public','private','unlisted'].includes(visibility)||!['yes','no'].includes(kids.i.value))throw Error('Choose a video up to 1 GB, a title, visibility and audience.');const auth=access();await owner();if(!W.confirm('Upload '+f.name+' to your connected YouTube channel as '+visibility+'? The website entry will be saved as a draft.'))return;
  uploadController=new AbortController();const signal=uploadController.signal;cancel.disabled=false;progress.value=0;progress.hidden=false;status(un,'Starting upload…');
  try{
  const r=await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',{method:'POST',headers:{Authorization:'Bearer '+auth,'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':f.type,'X-Upload-Content-Length':String(f.size)},body:JSON.stringify({snippet:{title:t,description:de,categoryId:'27'},status:{privacyStatus:visibility,selfDeclaredMadeForKids:kids.i.value==='yes'}}),signal,cache:'no-store',redirect:'error',credentials:'omit'});
@@ -8930,12 +8999,12 @@ W.so115ManageTraining=async()=>{
  // Populate the editor even if website save fails, so the uploaded video can be recovered without uploading twice.
  editId=null;url.i.value=link;title.i.value=t;desc.i.value=de;pub.checked=false;file.i.value='';progress.value=100;
  status(un,'YouTube accepted the video: '+link+' — processing may still be in progress. Saving website draft…');
- try{await owner();const {data,error}=await db.from(videoTable).insert({video_id:res.id,title:t,description:de,published:false}).select('id').single();if(error||!data)throw Error('Draft save failed');editId=data.id;save.textContent='Update training video';status(un,'YouTube upload accepted; website draft saved. Wait for YouTube processing and confirm visibility in Studio before publishing. '+link);await refresh(true)}catch{status(un,'YouTube accepted the video. Website draft was not confirmed. Copy this link or use the populated editor to save it; do NOT upload again. '+link,true)}
+ try{await owner();const {data,error}=await db.from(videoTable).insert({video_id:res.id,title:t,description:de,published:false}).select('id').single();if(error||!data)throw Error('Draft save failed');editId=data.id;save.textContent='Update training video';status(un,'YouTube upload accepted; website draft saved. Add its template in Saved Training Videos below. Wait for YouTube processing and confirm visibility in Studio before publishing. '+link);await refresh(true)}catch{status(un,'YouTube accepted the video. Website draft was not confirmed. Copy this link or use the populated editor to save it; do NOT upload again. '+link,true)}
  }finally{cancel.disabled=true;uploadController=null;}
  }),true);
- const cancel=btn('Cancel upload',()=>uploadController?.abort());cancel.disabled=true;uploadActions.append(upload,cancel);uCard.append(node('p','Select a video on this device. It is transferred directly to YouTube, not saved in Supabase. Stay on this page until it finishes. The website entry is always saved unpublished.'),file.l,ut.l,ud.l,privacy.l,kids.l,uploadActions,progress,un,anchor('Open YouTube Studio ↗','https://studio.youtube.com/'));body.append(uCard);
+ const cancel=btn('Cancel upload',()=>uploadController?.abort());cancel.disabled=true;uploadActions.append(upload,cancel);uCard.append(node('p','Select a video up to 1 GB (including 500 MB). There is no 10-minute website limit; videos longer than 15 minutes require YouTube account verification. The file goes directly to YouTube, not Supabase. Stay on this page until upload finishes. The website entry is saved as an unpublished draft. Add its design/template under Saved Training Videos.'),file.l,ut.l,ud.l,privacy.l,kids.l,uploadActions,progress,un,anchor('Open YouTube Studio ↗','https://studio.youtube.com/'));body.append(uCard);
  const library=card('Saved Training Videos'),list=node('div','','so115-grid'),ln=note(),nav=actions(),more=btn('Load more',()=>refresh(false));let offset=0,loading=false;
- async function refresh(reset){if(loading||disposed)return;loading=true;more.disabled=true;status(ln,'Loading…');if(reset){offset=0;list.replaceChildren()}try{await owner();const rows=await pageRows(db,offset,false);if(disposed)return;for(const r of rows){const c=videoCard(r,false),a=actions();c.append(node('small',r.published?'Published on website':'Unpublished draft','so115-badge'));const edit=btn('Edit',()=>{editId=r.id;url.i.value='https://www.youtube.com/watch?v='+r.video_id;title.i.value=r.title;desc.i.value=r.description;pub.checked=r.published;save.textContent='Update training video';editor.scrollIntoView({behavior:'smooth',block:'start'});title.i.focus()});const publish=btn(r.published?'Unpublish':'Publish',()=>safe(publish,ln,async()=>{if(!r.published&&!W.confirm('Confirm the video is processed, public or unlisted, and allows embedding. Publish on the website?'))return;await owner();const {data,error}=await db.from(videoTable).update({published:!r.published}).eq('id',r.id).select('id').single();if(error||!data)throw Error('Website publication could not be changed.');await refresh(true)}));const del=btn('Remove from website',()=>safe(del,ln,async()=>{if(!W.confirm('Remove only the website listing? The YouTube video will not be deleted.'))return;await owner();const {data,error}=await db.from(videoTable).delete().eq('id',r.id).select('id').single();if(error||!data)throw Error('Listing could not be removed.');if(editId===r.id)clearEditor();await refresh(true)}));a.append(edit,publish,del);c.append(a);list.append(c)}offset+=rows.length;more.hidden=rows.length<20;status(ln,offset===0?'No videos added yet.':'');}catch(e){status(ln,e.message,true)}finally{loading=false;more.disabled=false}}
+ async function refresh(reset){if(loading||disposed)return;loading=true;more.disabled=true;status(ln,'Loading…');if(reset){offset=0;list.replaceChildren()}try{await owner();const rows=await pageRows(db,offset,false);if(disposed)return;for(const r of rows){const c=videoCard(r,false),a=actions();c.append(node('small',r.published?'Published on website':'Unpublished draft','so115-badge'));const edit=btn('Edit',()=>{editId=r.id;url.i.value='https://www.youtube.com/watch?v='+r.video_id;title.i.value=r.title;desc.i.value=r.description;pub.checked=r.published;save.textContent='Update training video';editor.scrollIntoView({behavior:'smooth',block:'start'});title.i.focus()});const publish=btn(r.published?'Unpublish':'Publish',()=>safe(publish,ln,async()=>{if(!r.published&&!W.confirm('Confirm the video is processed, public or unlisted, and allows embedding. Publish on the website?'))return;await owner();const {data,error}=await db.from(videoTable).update({published:!r.published}).eq('id',r.id).select('id').single();if(error||!data)throw Error('Website publication could not be changed.');await refresh(true)}));const del=btn('Remove from website',()=>safe(del,ln,async()=>{if(!W.confirm('Remove only the website listing? The YouTube video will not be deleted.'))return;await owner();const {data,error}=await db.from(videoTable).delete().eq('id',r.id).select('id').single();if(error||!data)throw Error('Listing could not be removed.');if(editId===r.id)clearEditor();if(validTemplatePath(r.template_path)){const result=await db.storage.from(templateBucket).remove([r.template_path]);if(result.error)W.alert('Video listing removed, but the old template storage file could not be removed.')}await refresh(true)}));a.append(edit,publish,del);c.append(a);addTemplateManager(c,r,db,refresh);list.append(c)}offset+=rows.length;more.hidden=rows.length<20;status(ln,offset===0?'No videos added yet.':'');}catch(e){status(ln,e.message,true)}finally{loading=false;more.disabled=false}}
  nav.append(btn('Refresh',()=>refresh(true)),more);library.append(nav,list,ln);body.append(library);status(n,'');
  await refresh(true);
  try{await readSettings();if(config)loadGIS().then(()=>{if(!disposed)connect.disabled=false}).catch(e=>status(cn,e.message,true))}catch(e){status(cn,e.message,true)}
